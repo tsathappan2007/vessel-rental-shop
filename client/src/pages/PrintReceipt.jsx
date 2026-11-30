@@ -41,11 +41,11 @@ export default function PrintReceipt() {
   const balance = total - advance - received;
 
   return (
-    <div className="print-container max-w-3xl mx-auto p-4 sm:p-8 font-sans text-sm">
+    <div className="print-wrapper max-w-3xl mx-auto p-4 sm:p-8 font-sans text-sm">
       <style>{`
         @page {
           size: A4 portrait;
-          margin: 8mm 10mm;
+          margin: 10mm 12mm;
         }
         @media print {
           html, body {
@@ -58,7 +58,7 @@ export default function PrintReceipt() {
           .no-print {
             display: none !important;
           }
-          .print-container {
+          .print-wrapper {
             padding: 0 !important;
             margin: 0 !important;
             max-width: 100% !important;
@@ -66,10 +66,9 @@ export default function PrintReceipt() {
           .print-card {
             box-shadow: none !important;
             border: 1px solid #cbd5e1 !important;
-            border-radius: 8px !important;
+            border-radius: 12px !important;
             padding: 0 !important;
             margin: 0 !important;
-            page-break-inside: auto;
           }
           .avoid-break {
             page-break-inside: avoid !important;
@@ -102,69 +101,69 @@ export default function PrintReceipt() {
       </div>
 
       {/* ── PRINT INVOICE CARD ── */}
-      <div className="print-card bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden">
+      <div className="print-card bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden">
         {/* Header Banner */}
-        <div className="avoid-break bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-4 sm:p-6 print:py-3.5 print:px-5 flex items-center justify-between gap-4 border-b border-amber-500/30">
-          <div className="flex items-center gap-3 sm:gap-4">
+        <div className="avoid-break bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-5 sm:p-6 flex items-center justify-between gap-4 border-b border-amber-500/30">
+          <div className="flex items-center gap-4">
             <img
               src="/logo.png"
               alt="Shop Logo"
-              className="w-12 h-12 sm:w-14 sm:h-14 object-contain rounded-xl drop-shadow-md bg-white/5 p-1 border border-white/10 shrink-0"
+              className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-2xl drop-shadow-md bg-white/5 p-1 border border-white/10 shrink-0"
             />
             <div>
-              <h1 className="text-base sm:text-xl font-black tracking-tight text-white">
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
                 {shop.name}
               </h1>
               {shop.address && (
-                <p className="text-[11px] sm:text-xs text-slate-300 mt-0.5">📍 {shop.address}</p>
+                <p className="text-xs text-slate-300 mt-0.5">📍 {shop.address}</p>
               )}
               {shop.phone && (
-                <p className="text-[11px] sm:text-xs text-amber-400 font-semibold mt-0.5">📞 {shop.phone}</p>
+                <p className="text-xs text-amber-400 font-semibold mt-0.5">📞 {shop.phone}</p>
               )}
             </div>
           </div>
 
-          <div className="text-right hidden sm:block">
+          <div className="text-right">
             <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 uppercase tracking-wider">
               Rental Slip
             </span>
           </div>
         </div>
 
-        <div className="p-4 sm:p-6 print:py-3 print:px-5 space-y-3.5 sm:space-y-4 print:space-y-2.5">
+        <div className="p-5 sm:p-6 space-y-4">
           {/* Order Metadata Row */}
-          <div className="avoid-break flex justify-between items-center gap-3 pb-2.5 sm:pb-3 border-b border-slate-200">
+          <div className="avoid-break flex justify-between items-center gap-3 pb-3 border-b border-slate-200">
             <div>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider">Document</p>
-              <h2 className="text-sm sm:text-base font-black text-slate-900">TAX & RENTAL INVOICE</h2>
-              <p className="text-[11px] text-slate-500 mt-0.5">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Document</p>
+              <h2 className="text-lg font-black text-slate-900">TAX & RENTAL INVOICE</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
                 Issue Date: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
               </p>
             </div>
 
             <div className="text-right">
-              <span className="font-mono text-xs sm:text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-lg">
+              <span className="font-mono text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
                 {booking.bookingNumber}
               </span>
-              <p className="text-[11px] font-bold text-slate-600 mt-1">
+              <p className="text-xs font-bold text-slate-600 mt-1">
                 Status: <span className="text-slate-900">{booking.status}</span>
               </p>
             </div>
           </div>
 
           {/* Customer & Event Schedule */}
-          <div className="avoid-break grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-3 p-2.5 sm:p-3 rounded-xl bg-slate-50/80 border border-slate-200 text-xs">
+          <div className="avoid-break grid grid-cols-2 sm:grid-cols-4 gap-4 p-3.5 rounded-2xl bg-slate-50/80 border border-slate-200 text-xs">
             <div>
-              <p className="text-slate-400 font-semibold text-[10px] mb-0.5">Billed To</p>
-              <p className="font-bold text-slate-900 text-xs sm:text-sm">{booking.customerName}</p>
+              <p className="text-slate-400 font-semibold mb-0.5">Billed To</p>
+              <p className="font-bold text-slate-900 text-sm">{booking.customerName}</p>
             </div>
             <div>
-              <p className="text-slate-400 font-semibold text-[10px] mb-0.5">Contact Number</p>
-              <p className="font-bold text-slate-900 text-xs sm:text-sm">{booking.phone}</p>
+              <p className="text-slate-400 font-semibold mb-0.5">Contact Number</p>
+              <p className="font-bold text-slate-900 text-sm">{booking.phone}</p>
             </div>
             <div>
-              <p className="text-slate-400 font-semibold text-[10px] mb-0.5">Event Date</p>
-              <p className="font-bold text-slate-900 text-xs sm:text-sm">
+              <p className="text-slate-400 font-semibold mb-0.5">Event Date</p>
+              <p className="font-bold text-slate-900">
                 {new Date(booking.eventDate).toLocaleDateString('en-IN', {
                   day: 'numeric',
                   month: 'short',
@@ -173,8 +172,8 @@ export default function PrintReceipt() {
               </p>
             </div>
             <div>
-              <p className="text-slate-400 font-semibold text-[10px] mb-0.5">Return Date</p>
-              <p className="font-bold text-slate-900 text-xs sm:text-sm">
+              <p className="text-slate-400 font-semibold mb-0.5">Return Date</p>
+              <p className="font-bold text-slate-900">
                 {booking.returnDate
                   ? new Date(booking.returnDate).toLocaleDateString('en-IN', {
                       day: 'numeric',
@@ -187,16 +186,16 @@ export default function PrintReceipt() {
           </div>
 
           {/* Items Table */}
-          <div className="overflow-x-auto rounded-xl border border-slate-200">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200">
             <table className="w-full text-left text-xs">
               <thead>
-                <tr className="bg-slate-100/80 text-[10px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
-                  <th className="px-3 py-2 print:py-1.5 w-10">#</th>
-                  <th className="px-3 py-2 print:py-1.5">Vessel / Utensil Description</th>
-                  <th className="px-2 py-2 print:py-1.5 text-center w-20">Qty Booked</th>
-                  <th className="px-2 py-2 print:py-1.5 text-center w-20">Qty Returned</th>
-                  <th className="px-3 py-2 print:py-1.5 text-right w-24">Rate / Unit</th>
-                  <th className="px-3 py-2 print:py-1.5 text-right w-24">Subtotal</th>
+                <tr className="bg-slate-100/80 text-[11px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
+                  <th className="px-4 py-2.5">#</th>
+                  <th className="px-4 py-2.5">Vessel / Utensil Description</th>
+                  <th className="px-3 py-2.5 text-center">Qty Booked</th>
+                  <th className="px-3 py-2.5 text-center">Qty Returned</th>
+                  <th className="px-4 py-2.5 text-right">Rate / Unit</th>
+                  <th className="px-4 py-2.5 text-right">Subtotal</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -206,18 +205,18 @@ export default function PrintReceipt() {
 
                   return (
                     <tr key={i} className="hover:bg-slate-50/50">
-                      <td className="px-3 py-2 print:py-1.5 text-slate-400 font-mono text-[11px]">{i + 1}</td>
-                      <td className="px-3 py-2 print:py-1.5 font-bold text-slate-900">{item.itemName}</td>
-                      <td className="px-2 py-2 print:py-1.5 text-center font-bold text-slate-700">
+                      <td className="px-4 py-2.5 text-slate-400 font-mono">{i + 1}</td>
+                      <td className="px-4 py-2.5 font-bold text-slate-900">{item.itemName}</td>
+                      <td className="px-3 py-2.5 text-center font-bold text-slate-700">
                         {item.quantity}
                       </td>
-                      <td className="px-2 py-2 print:py-1.5 text-center font-semibold text-slate-600">
+                      <td className="px-3 py-2.5 text-center font-semibold text-slate-600">
                         {item.returnedQuantity || 0}
                       </td>
-                      <td className="px-3 py-2 print:py-1.5 text-right font-medium text-slate-600">
+                      <td className="px-4 py-2.5 text-right font-medium text-slate-600">
                         {rate > 0 ? `₹${rate}` : '—'}
                       </td>
-                      <td className="px-3 py-2 print:py-1.5 text-right font-bold text-slate-900">
+                      <td className="px-4 py-2.5 text-right font-bold text-slate-900">
                         {itemSub > 0 ? `₹${itemSub.toLocaleString('en-IN')}` : '—'}
                       </td>
                     </tr>
@@ -227,22 +226,22 @@ export default function PrintReceipt() {
             </table>
           </div>
 
-          {/* Financial Summary Calculation & Terms */}
-          <div className="avoid-break flex flex-col sm:flex-row justify-between items-start gap-4 pt-2.5 sm:pt-3 border-t border-slate-200">
-            <div className="space-y-1.5 text-[11px] text-slate-500 max-w-xs sm:max-w-sm">
-              <p className="font-bold text-slate-700 uppercase tracking-wider text-[10px]">Rental Terms</p>
+          {/* Financial Summary Calculation & Rental Terms */}
+          <div className="avoid-break flex justify-between items-end gap-6 pt-3 border-t border-slate-200">
+            <div className="space-y-1.5 text-xs text-slate-500 max-w-sm">
+              <p className="font-bold text-slate-700 uppercase tracking-wider">Rental Terms</p>
               <p className="leading-relaxed">
                 All vessels must be thoroughly cleaned and returned on or before the agreed return date.
                 Any missing, damaged, or unreturned utensils will be assessed and billed against the security deposit.
               </p>
               {booking.notes && (
-                <p className="p-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 text-[10px]">
+                <p className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">
                   <strong>Notes:</strong> {booking.notes}
                 </p>
               )}
             </div>
 
-            <div className="w-full sm:w-68 space-y-1 text-xs bg-slate-50 p-2.5 sm:p-3 rounded-xl border border-slate-200 shrink-0">
+            <div className="w-72 space-y-2 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-200 shrink-0">
               <div className="flex justify-between text-slate-600">
                 <span className="font-medium">Total Rental Tariff:</span>
                 <span className="font-bold text-slate-900">₹{total.toLocaleString('en-IN')}</span>
@@ -257,30 +256,30 @@ export default function PrintReceipt() {
                   <span className="font-bold text-blue-700">₹{received.toLocaleString('en-IN')}</span>
                 </div>
               )}
-              <div className="flex justify-between pt-1.5 border-t border-slate-300 text-xs sm:text-sm font-black">
+              <div className="flex justify-between pt-2 border-t border-slate-300 text-sm font-black">
                 <span className="text-slate-900">Balance Due:</span>
                 <span className={balance > 0 ? 'text-rose-600' : 'text-emerald-700'}>
                   ₹{Math.max(0, balance).toLocaleString('en-IN')}
-                  {balance <= 0 && <span className="text-[11px] ml-1 font-semibold"> (Settled)</span>}
+                  {balance <= 0 && <span className="text-xs ml-1 font-semibold"> (Settled)</span>}
                 </span>
               </div>
             </div>
           </div>
 
           {/* Signatures */}
-          <div className="avoid-break grid grid-cols-2 gap-4 sm:gap-8 pt-4 sm:pt-6 print:pt-3 pb-1 text-xs text-slate-500 border-t border-slate-200">
+          <div className="avoid-break grid grid-cols-2 gap-8 pt-6 pb-2 text-xs text-slate-500 border-t border-slate-200">
             <div>
-              <div className="border-b border-dashed border-slate-400 w-full max-w-[150px] mb-1.5" />
-              <p className="font-bold text-slate-700 text-[11px]">Customer Signature</p>
+              <div className="border-b border-dashed border-slate-400 w-44 mb-2" />
+              <p className="font-bold text-slate-700">Customer Signature</p>
             </div>
             <div className="text-right">
-              <div className="border-b border-dashed border-slate-400 w-full max-w-[150px] ml-auto mb-1.5" />
-              <p className="font-bold text-slate-700 text-[11px]">Authorized Signatory / Seal</p>
+              <div className="border-b border-dashed border-slate-400 w-44 ml-auto mb-2" />
+              <p className="font-bold text-slate-700">Authorized Signatory / Seal</p>
             </div>
           </div>
 
           {/* Footer note */}
-          <div className="avoid-break text-center text-[10px] text-slate-400 pt-1.5 border-t border-slate-100">
+          <div className="avoid-break text-center text-[11px] text-slate-400 pt-2 border-t border-slate-100">
             Thank you for choosing {shop.name}! For bookings & inquiries: {shop.phone}
           </div>
         </div>
