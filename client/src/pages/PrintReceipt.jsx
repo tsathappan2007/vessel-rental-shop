@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, Link } from 'react-router-dom';
+import { Printer, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { getBookingById, getShopInfo } from '../services/api';
 
 export default function PrintReceipt() {
@@ -26,7 +27,13 @@ export default function PrintReceipt() {
     };
   }, [id]);
 
-  if (!booking) return <div className="text-center py-20">Loading...</div>;
+  if (!booking) {
+    return (
+      <div className="flex justify-center items-center py-32 text-xs font-semibold text-slate-500 uppercase tracking-wider animate-pulse">
+        Preparing Printable Invoice...
+      </div>
+    );
+  }
 
   const total = Number(booking.totalAmount || 0);
   const advance = Number(booking.advanceAmount || 0);
@@ -34,174 +41,229 @@ export default function PrintReceipt() {
   const balance = total - advance - received;
 
   return (
-    <div className="max-w-2xl mx-auto p-8 font-sans text-sm">
+    <div className="max-w-3xl mx-auto p-4 sm:p-8 font-sans text-sm">
       <style>{`
         @media print {
-          body { margin: 0; }
-          .no-print { display: none !important; }
+          body {
+            margin: 0;
+            background: #ffffff !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
+          .no-print {
+            display: none !important;
+          }
+          .print-card {
+            box-shadow: none !important;
+            border: 1px solid #cbd5e1 !important;
+            border-radius: 0 !important;
+            padding: 24px !important;
+          }
         }
       `}</style>
 
-      <button
-        onClick={() => window.print()}
-        className="no-print mb-6 bg-[#1e3a5f] text-white px-4 py-2 rounded-lg text-sm"
-      >
-        🖨️ Print
-      </button>
+      {/* Screen Controls */}
+      <div className="no-print flex items-center justify-between gap-3 mb-6">
+        <Link
+          to={`/bookings/${id}`}
+          className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-all shadow-sm"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Booking</span>
+        </Link>
 
-      {/* ── HEADER ── */}
-      <div className="bg-[#1e3a5f] text-white p-6 rounded-t-xl flex items-center gap-4">
-        <img src="/logo.png" alt="Amman Vessels Logo" className="w-14 h-14 object-contain drop-shadow-md rounded-2xl" />
-        <div>
-          <h1 className="text-2xl font-bold">{shop.name}</h1>
-          {shop.address && (
-            <p className="text-sm opacity-80 mt-0.5">📍 {shop.address}</p>
-          )}
-          {shop.phone && (
-            <p className="text-sm opacity-80 mt-0.5">📞 {shop.phone}</p>
-          )}
-        </div>
+        <button
+          onClick={() => window.print()}
+          className="inline-flex items-center gap-1.5 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all active:scale-95"
+        >
+          <Printer className="w-4 h-4" />
+          <span>Print Receipt</span>
+        </button>
       </div>
 
-      <div className="border border-t-0 rounded-b-xl p-6 space-y-5">
-
-        {/* ── RECEIPT TITLE ── */}
-        <div className="flex justify-between items-start">
-          <div>
-            <h2 className="text-xl font-bold text-gray-800">BOOKING RECEIPT</h2>
-            <p className="text-gray-500 text-xs mt-1">
-              Date: {new Date().toLocaleDateString('en-IN')}
-            </p>
-          </div>
-          <div className="text-right">
-            <p className="font-mono font-bold text-blue-700 text-lg">
-              {booking.bookingNumber}
-            </p>
-            <span className={`text-xs font-bold px-2 py-1 rounded-full ${
-              booking.status === 'Returned'
-                ? 'bg-green-100 text-green-800'
-                : 'bg-blue-100 text-blue-800'
-            }`}>
-              {booking.status}
-            </span>
-          </div>
-        </div>
-
-        <hr />
-
-        {/* ── CUSTOMER DETAILS ── */}
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <span className="text-gray-500">Customer:</span>
-            <span className="font-medium ml-2">{booking.customerName}</span>
-          </div>
-          <div>
-            <span className="text-gray-500">Phone:</span>
-            <span className="font-medium ml-2">{booking.phone}</span>
-          </div>
-          <div>
-            <span className="text-gray-500">Event Date:</span>
-            <span className="font-medium ml-2">
-              {new Date(booking.eventDate).toLocaleDateString('en-IN')}
-            </span>
-          </div>
-          {booking.returnDate && (
+      {/* ── PRINT INVOICE CARD ── */}
+      <div className="print-card bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden space-y-6">
+        {/* Header Banner */}
+        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-6 sm:p-8 flex items-center justify-between gap-4 border-b border-amber-500/30">
+          <div className="flex items-center gap-4">
+            <img
+              src="/logo.png"
+              alt="Shop Logo"
+              className="w-16 h-16 object-contain rounded-2xl drop-shadow-md bg-white/5 p-1 border border-white/10"
+            />
             <div>
-              <span className="text-gray-500">Return Date:</span>
-              <span className="font-medium ml-2">
-                {new Date(booking.returnDate).toLocaleDateString('en-IN')}
+              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+                {shop.name}
+              </h1>
+              {shop.address && (
+                <p className="text-xs text-slate-300 mt-1">📍 {shop.address}</p>
+              )}
+              {shop.phone && (
+                <p className="text-xs text-amber-400 font-semibold mt-0.5">📞 {shop.phone}</p>
+              )}
+            </div>
+          </div>
+
+          <div className="text-right hidden sm:block">
+            <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 uppercase tracking-wider">
+              Rental Slip
+            </span>
+          </div>
+        </div>
+
+        <div className="p-6 sm:p-8 space-y-6">
+          {/* Order Metadata Row */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-6 border-b border-slate-200">
+            <div>
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Document</p>
+              <h2 className="text-lg font-black text-slate-900">TAX & RENTAL INVOICE</h2>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Issue Date: {new Date().toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}
+              </p>
+            </div>
+
+            <div className="sm:text-right">
+              <span className="font-mono text-sm font-bold text-amber-800 bg-amber-50 border border-amber-200 px-3 py-1 rounded-lg">
+                {booking.bookingNumber}
               </span>
+              <p className="text-xs font-bold text-slate-600 mt-1">
+                Status: <span className="text-slate-900">{booking.status}</span>
+              </p>
             </div>
-          )}
-          <div>
-            <span className="text-gray-500">Event Type:</span>
-            <span className="font-medium ml-2">{booking.eventType}</span>
+          </div>
+
+          {/* Customer & Event Schedule */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 p-4 rounded-2xl bg-slate-50/80 border border-slate-200 text-xs">
+            <div>
+              <p className="text-slate-400 font-semibold mb-0.5">Billed To</p>
+              <p className="font-bold text-slate-900 text-sm">{booking.customerName}</p>
+            </div>
+            <div>
+              <p className="text-slate-400 font-semibold mb-0.5">Contact Number</p>
+              <p className="font-bold text-slate-900 text-sm">{booking.phone}</p>
+            </div>
+            <div>
+              <p className="text-slate-400 font-semibold mb-0.5">Event Date</p>
+              <p className="font-bold text-slate-900">
+                {new Date(booking.eventDate).toLocaleDateString('en-IN', {
+                  day: 'numeric',
+                  month: 'short',
+                  year: 'numeric',
+                })}
+              </p>
+            </div>
+            <div>
+              <p className="text-slate-400 font-semibold mb-0.5">Return Date</p>
+              <p className="font-bold text-slate-900">
+                {booking.returnDate
+                  ? new Date(booking.returnDate).toLocaleDateString('en-IN', {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                  : '—'}
+              </p>
+            </div>
+          </div>
+
+          {/* Items Table */}
+          <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            <table className="w-full text-left text-xs">
+              <thead>
+                <tr className="bg-slate-100/80 text-[11px] font-bold uppercase tracking-wider text-slate-600 border-b border-slate-200">
+                  <th className="px-4 py-3">#</th>
+                  <th className="px-4 py-3">Vessel / Utensil Description</th>
+                  <th className="px-3 py-3 text-center">Qty Booked</th>
+                  <th className="px-3 py-3 text-center">Qty Returned</th>
+                  <th className="px-4 py-3 text-right">Rate / Unit</th>
+                  <th className="px-4 py-3 text-right">Subtotal</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {booking.items.map((item, i) => {
+                  const rate = item.itemId?.pricePerUnit || item.pricePerUnit || 0;
+                  const itemSub = rate * item.quantity;
+
+                  return (
+                    <tr key={i} className="hover:bg-slate-50/50">
+                      <td className="px-4 py-3 text-slate-400 font-mono">{i + 1}</td>
+                      <td className="px-4 py-3 font-bold text-slate-900">{item.itemName}</td>
+                      <td className="px-3 py-3 text-center font-bold text-slate-700">
+                        {item.quantity}
+                      </td>
+                      <td className="px-3 py-3 text-center font-semibold text-slate-600">
+                        {item.returnedQuantity || 0}
+                      </td>
+                      <td className="px-4 py-3 text-right font-medium text-slate-600">
+                        {rate > 0 ? `₹${rate}` : '—'}
+                      </td>
+                      <td className="px-4 py-3 text-right font-bold text-slate-900">
+                        {itemSub > 0 ? `₹${itemSub.toLocaleString('en-IN')}` : '—'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Financial Summary Calculation */}
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-end gap-6 pt-4 border-t border-slate-200">
+            <div className="space-y-2 text-xs text-slate-500 max-w-sm">
+              <p className="font-bold text-slate-700 uppercase tracking-wider">Rental Terms</p>
+              <p className="leading-relaxed">
+                All vessels must be thoroughly cleaned and returned on or before the agreed return date.
+                Any missing, damaged, or unreturned utensils will be assessed and billed against the security deposit.
+              </p>
+              {booking.notes && (
+                <p className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600">
+                  <strong>Notes:</strong> {booking.notes}
+                </p>
+              )}
+            </div>
+
+            <div className="w-full sm:w-72 space-y-2 text-xs bg-slate-50 p-4 rounded-2xl border border-slate-200">
+              <div className="flex justify-between text-slate-600">
+                <span className="font-medium">Total Rental Tariff:</span>
+                <span className="font-bold text-slate-900">₹{total.toLocaleString('en-IN')}</span>
+              </div>
+              <div className="flex justify-between text-slate-600">
+                <span className="font-medium">Advance Deposit Paid:</span>
+                <span className="font-bold text-emerald-700">₹{advance.toLocaleString('en-IN')}</span>
+              </div>
+              {received > 0 && (
+                <div className="flex justify-between text-slate-600">
+                  <span className="font-medium">Post-Return Collection:</span>
+                  <span className="font-bold text-blue-700">₹{received.toLocaleString('en-IN')}</span>
+                </div>
+              )}
+              <div className="flex justify-between pt-2 border-t border-slate-300 text-sm font-black">
+                <span className="text-slate-900">Balance Due:</span>
+                <span className={balance > 0 ? 'text-rose-600' : 'text-emerald-700'}>
+                  ₹{Math.max(0, balance).toLocaleString('en-IN')}
+                  {balance <= 0 && <span className="text-xs ml-1 font-semibold"> (Settled)</span>}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Signatures */}
+          <div className="grid grid-cols-2 gap-8 pt-10 pb-4 text-xs text-slate-500 border-t border-slate-200">
+            <div>
+              <div className="border-b border-dashed border-slate-400 w-44 mb-2" />
+              <p className="font-bold text-slate-700">Customer Signature</p>
+            </div>
+            <div className="text-right">
+              <div className="border-b border-dashed border-slate-400 w-44 ml-auto mb-2" />
+              <p className="font-bold text-slate-700">Authorized Signatory / Seal</p>
+            </div>
+          </div>
+
+          {/* Footer note */}
+          <div className="text-center text-[11px] text-slate-400 pt-3 border-t border-slate-100">
+            Thank you for choosing {shop.name}! For bookings & inquiries: {shop.phone}
           </div>
         </div>
-
-        <hr />
-
-        {/* ── ITEMS TABLE ── */}
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="bg-gray-100">
-              <th className="text-left px-3 py-2">Item</th>
-              <th className="px-3 py-2 text-center">Qty</th>
-              <th className="px-3 py-2 text-center">Returned</th>
-            </tr>
-          </thead>
-          <tbody>
-            {booking.items.map((item, i) => (
-              <tr key={i} className={`border-t ${i % 2 === 0 ? 'bg-gray-50' : ''}`}>
-                <td className="px-3 py-2 font-medium">{item.itemName}</td>
-                <td className="px-3 py-2 text-center">{item.quantity}</td>
-                <td className="px-3 py-2 text-center">{item.returnedQuantity || 0}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-
-        <hr />
-
-        {/* ── FINANCIAL SUMMARY ── */}
-        <div className="space-y-2 text-sm">
-          <div className="flex justify-between">
-            <span className="text-gray-600">Total Amount:</span>
-            <span className="font-bold">
-              Rs. {total.toLocaleString('en-IN')}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="text-gray-600">Advance Paid:</span>
-            <span className="font-bold text-green-600">
-              Rs. {advance.toLocaleString('en-IN')}
-            </span>
-          </div>
-          {received > 0 && (
-            <div className="flex justify-between">
-              <span className="text-gray-600">Amount Received (Post-Return):</span>
-              <span className="font-bold text-green-600">
-                Rs. {received.toLocaleString('en-IN')}
-              </span>
-            </div>
-          )}
-          <div className="flex justify-between border-t pt-2">
-            <span className="font-bold">Balance Due:</span>
-            <span className={`font-bold text-lg ${balance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-              Rs. {balance.toLocaleString('en-IN')}
-              {balance <= 0 && <span className="ml-1 text-sm">✅ (Settled)</span>}
-            </span>
-          </div>
-        </div>
-
-        {/* ── NOTES ── */}
-        {booking.notes && (
-          <>
-            <hr />
-            <p className="text-gray-500 text-xs">
-              <span className="font-medium">Notes:</span> {booking.notes}
-            </p>
-          </>
-        )}
-
-        {/* ── SHORTAGE ITEMS ── */}
-        {booking.shortageItems?.length > 0 && (
-          <>
-            <hr />
-            <div className="text-xs text-orange-700">
-              <p className="font-bold mb-1">⚠️ External Vendor Required:</p>
-              {booking.shortageItems.map((s, i) => (
-                <p key={i}>• {s.itemName}: {s.shortageQty} units from external vendor</p>
-              ))}
-            </div>
-          </>
-        )}
-
-        {/* ── FOOTER ── */}
-        <div className="text-center text-xs text-gray-400 pt-4 border-t">
-          Thank you for choosing {shop.name}!
-        </div>
-
       </div>
     </div>
   );

@@ -1,72 +1,163 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { getBookingById, updateBooking, updateReturn, downloadPDF } from '../services/api';
+import {
+  CalendarCheck,
+  ArrowLeft,
+  FileDown,
+  Printer,
+  Trash2,
+  User,
+  Phone,
+  Calendar,
+  IndianRupee,
+  Package,
+  Layers,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  FileText,
+  Tag,
+  ShieldCheck
+} from 'lucide-react';
+import {
+  getBookingById,
+  updateBooking,
+  updateReturn,
+  deleteBooking,
+  downloadPDF,
+} from '../services/api';
 
-const STATUS_OPTIONS = ['Booked','Issued','Partially Returned','Returned'];
-const STATUS_COLORS  = {
-  Booked:               'bg-blue-100 text-blue-800',
-  Issued:               'bg-yellow-100 text-yellow-800',
-  'Partially Returned': 'bg-orange-100 text-orange-800',
-  Returned:             'bg-green-100 text-green-800',
+const STATUS_CONFIG = {
+  Booked: {
+    label: 'Booked',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200',
+    dot: 'bg-blue-500',
+  },
+  Issued: {
+    label: 'Issued',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+    dot: 'bg-amber-500',
+  },
+  'Partially Returned': {
+    label: 'Partially Returned',
+    badge: 'bg-orange-50 text-orange-700 border-orange-200',
+    dot: 'bg-orange-500',
+  },
+  Returned: {
+    label: 'Returned',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dot: 'bg-emerald-500',
+  },
 };
 
-function FinancialPanel({ booking, onUpdate }) {
-  const { t }                   = useTranslation();
-  const [received, setReceived] = useState(Number(booking.receivedAmount || 0));
-  const [saving, setSaving]     = useState(false);
+const STATUS_OPTIONS = ['Booked', 'Issued', 'Partially Returned', 'Returned'];
 
-  const total   = Number(booking.totalAmount   || 0);
+function FinancialPanel({ booking, onUpdate }) {
+  const { t } = useTranslation();
+  const [received, setReceived] = useState(Number(booking.receivedAmount || 0));
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setReceived(Number(booking.receivedAmount || 0));
+  }, [booking.receivedAmount]);
+
+  const total = Number(booking.totalAmount || 0);
   const advance = Number(booking.advanceAmount || 0);
   const balance = total - advance - received;
 
-  const handleSave = async () => {
+  const handleSave = async (e) => {
+    e?.preventDefault();
     setSaving(true);
-    try { await updateBooking(booking._id, { receivedAmount: received }); toast.success('Payment updated'); onUpdate(); }
-    catch { toast.error('Failed to update'); }
-    finally { setSaving(false); }
+    try {
+      await updateBooking(booking._id, { receivedAmount: received });
+      toast.success('Payment details updated');
+      onUpdate();
+    } catch {
+      toast.error('Failed to update payment');
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
-    <div className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
-      <h2 className="text-base font-bold text-gray-700">💰 {t('financial_summary')}</h2>
-
-      <div className="space-y-2 text-sm">
-        <div className="flex justify-between py-1.5 border-b">
-          <span className="text-gray-500">Total Amount</span>
-          <span className="font-bold">Rs. {total.toLocaleString('en-IN')}</span>
+    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+      <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+        <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
+          <IndianRupee className="w-4 h-4" />
         </div>
-        <div className="flex justify-between py-1.5 border-b">
-          <span className="text-gray-500">Advance Paid</span>
-          <span className="font-bold text-green-600">Rs. {advance.toLocaleString('en-IN')}</span>
+        <div>
+          <h3 className="font-bold text-slate-900 text-sm">Financial Settlement</h3>
+          <p className="text-[11px] text-slate-400">Total tariff, advances & collections</p>
         </div>
       </div>
 
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-3 space-y-2">
-        <p className="text-xs font-semibold text-gray-700">Amount Received After Return (Rs.)</p>
+      <div className="space-y-2.5 text-xs">
+        <div className="flex justify-between py-1.5 border-b border-slate-100 text-slate-600">
+          <span className="font-medium">Total Rental Amount</span>
+          <span className="font-bold text-slate-900">₹{total.toLocaleString('en-IN')}</span>
+        </div>
+
+        <div className="flex justify-between py-1.5 border-b border-slate-100 text-slate-600">
+          <span className="font-medium">Advance Paid</span>
+          <span className="font-bold text-emerald-700">₹{advance.toLocaleString('en-IN')}</span>
+        </div>
+
+        <div className="flex justify-between py-1.5 border-b border-slate-100 text-slate-600">
+          <span className="font-medium">Collected on Return</span>
+          <span className="font-bold text-blue-700">₹{received.toLocaleString('en-IN')}</span>
+        </div>
+      </div>
+
+      {/* Post-Return Payment Update Box */}
+      <div className="p-3.5 bg-slate-50/80 rounded-2xl border border-slate-200/80 space-y-2">
+        <label className="block text-[11px] font-bold text-slate-600 uppercase tracking-wider">
+          Update Amount Received (₹)
+        </label>
         <div className="flex gap-2">
-          <input type="number" inputMode="numeric" min={0} value={received}
-            onChange={(e) => setReceived(Number(e.target.value) || 0)}
-            className="flex-1 border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-          <button onClick={handleSave} disabled={saving}
-            className="bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-800 active:scale-95 transition-all disabled:opacity-50">
-            {saving ? '...' : 'Update'}
+          <div className="relative flex-1">
+            <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs">₹</span>
+            <input
+              type="number"
+              min={0}
+              value={received}
+              onChange={(e) => setReceived(Number(e.target.value) || 0)}
+              className="w-full border border-slate-200 rounded-xl pl-7 pr-3 py-2 text-xs font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+            />
+          </div>
+          <button
+            onClick={handleSave}
+            disabled={saving}
+            className="px-4 py-2 bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+          >
+            {saving ? 'Saving...' : 'Update'}
           </button>
         </div>
-        <p className="text-xs text-gray-500">
-          Collected: Rs. {(advance + received).toLocaleString('en-IN')}
-          {' '}(Advance Rs. {advance.toLocaleString('en-IN')} + Received Rs. {received.toLocaleString('en-IN')})
+        <p className="text-[10px] text-slate-400">
+          Total collected: ₹{(advance + received).toLocaleString('en-IN')}
         </p>
       </div>
 
-      <div className={`flex justify-between items-center px-4 py-3 rounded-xl border ${
-        balance > 0 ? 'bg-red-50 border-red-200' : 'bg-green-50 border-green-200'
-      }`}>
-        <span className="font-bold text-gray-700">Balance Due</span>
-        <span className={`font-bold text-xl ${balance > 0 ? 'text-red-600' : 'text-green-600'}`}>
-          Rs. {balance.toLocaleString('en-IN')}
-          {balance <= 0 && <span className="ml-1 text-sm">✅</span>}
+      {/* Balance Due Banner */}
+      <div
+        className={`p-4 rounded-2xl border flex items-center justify-between ${
+          balance > 0
+            ? 'bg-rose-50 border-rose-200 text-rose-800'
+            : 'bg-emerald-50 border-emerald-200 text-emerald-800'
+        }`}
+      >
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-wider opacity-80">Balance Status</p>
+          <p className="text-xl font-black mt-0.5">₹{Math.max(0, balance).toLocaleString('en-IN')}</p>
+        </div>
+        <span
+          className={`px-3 py-1 rounded-full text-xs font-bold ${
+            balance > 0 ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'
+          }`}
+        >
+          {balance > 0 ? '⚠️ Due' : '✅ Settled'}
         </span>
       </div>
     </div>
@@ -74,171 +165,420 @@ function FinancialPanel({ booking, onUpdate }) {
 }
 
 export default function BookingDetail() {
-  const { t }  = useTranslation();
+  const { t } = useTranslation();
   const { id } = useParams();
-  const [booking, setBooking]             = useState(null);
-  const [loading, setLoading]             = useState(true);
-  const [returnedItems, setReturnedItems] = useState([]);
-  const [newStatus, setNewStatus]         = useState('');
+  const navigate = useNavigate();
 
-  const load = async () => {
+  const [booking, setBooking] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [returnedItems, setReturnedItems] = useState([]);
+  const [newStatus, setNewStatus] = useState('');
+  const [savingReturns, setSavingReturns] = useState(false);
+  const [savingStatus, setSavingStatus] = useState(false);
+
+  const loadData = async () => {
     try {
       const res = await getBookingById(id);
-      setBooking(res.data.data);
-      setReturnedItems(res.data.data.items.map((i) => ({
-        itemId: i.itemId?._id || i.itemId,
-        returnedQuantity: i.returnedQuantity || 0,
-      })));
-      setNewStatus(res.data.data.status);
-    } catch { toast.error(t('error_occurred')); }
-    finally { setLoading(false); }
+      const b = res.data.data;
+      setBooking(b);
+      setReturnedItems(
+        b.items.map((i) => ({
+          itemId: i.itemId?._id || i.itemId,
+          returnedQuantity: i.returnedQuantity || 0,
+        }))
+      );
+      setNewStatus(b.status);
+    } catch {
+      toast.error(t('error_occurred'));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { load(); }, [id]);
+  useEffect(() => {
+    loadData();
+  }, [id]);
 
   const handleReturnUpdate = async () => {
-    try { await updateReturn(id, { returnedItems }); toast.success(t('success_saved')); load(); }
-    catch { toast.error(t('error_occurred')); }
+    setSavingReturns(true);
+    try {
+      await updateReturn(id, { returnedItems });
+      toast.success(t('success_saved'));
+      loadData();
+    } catch {
+      toast.error(t('error_occurred'));
+    } finally {
+      setSavingReturns(false);
+    }
   };
 
   const handleStatusUpdate = async () => {
-    try { await updateBooking(id, { status: newStatus }); toast.success(t('success_saved')); load(); }
-    catch { toast.error(t('error_occurred')); }
+    setSavingStatus(true);
+    try {
+      await updateBooking(id, { status: newStatus });
+      toast.success(t('success_saved'));
+      loadData();
+    } catch {
+      toast.error(t('error_occurred'));
+    } finally {
+      setSavingStatus(false);
+    }
   };
 
-  if (loading) return (
-    <div className="flex justify-center items-center py-24">
-      <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary" />
-    </div>
-  );
-  if (!booking) return (
-    <p className="text-center py-20 text-red-500 text-sm">{t('error_occurred')}</p>
-  );
+  const handleDelete = async () => {
+    if (!window.confirm(t('delete_confirm'))) return;
+    try {
+      await deleteBooking(id);
+      toast.success(t('success_deleted'));
+      navigate('/bookings');
+    } catch {
+      toast.error(t('error_occurred'));
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="flex flex-col justify-center items-center py-36 space-y-4">
+        <div className="relative">
+          <div className="w-14 h-14 rounded-full border-4 border-amber-400/20 border-t-amber-500 animate-spin" />
+          <CalendarCheck className="w-6 h-6 text-amber-500 absolute inset-0 m-auto animate-pulse" />
+        </div>
+        <p className="text-xs text-slate-500 font-semibold tracking-wider uppercase animate-pulse">
+          Loading Booking Details...
+        </p>
+      </div>
+    );
+  }
+
+  if (!booking) {
+    return (
+      <div className="max-w-md mx-auto text-center py-24 p-8 bg-white rounded-3xl border border-slate-200 shadow-sm space-y-3">
+        <AlertTriangle className="w-12 h-12 text-rose-500 mx-auto" />
+        <h2 className="text-lg font-bold text-slate-900">Booking Not Found</h2>
+        <p className="text-xs text-slate-500">The requested booking order could not be loaded.</p>
+        <Link
+          to="/bookings"
+          className="inline-block mt-2 px-4 py-2 bg-slate-900 text-white rounded-xl text-xs font-bold"
+        >
+          Return to Bookings
+        </Link>
+      </div>
+    );
+  }
+
+  const statusCfg = STATUS_CONFIG[booking.status] || {
+    label: booking.status,
+    badge: 'bg-slate-100 text-slate-700 border-slate-200',
+    dot: 'bg-slate-500',
+  };
 
   return (
-    <div className="max-w-2xl mx-auto space-y-4">
-
-      {/* Top bar */}
-      <div className="flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-2 min-w-0">
-          <Link to="/bookings" className="text-gray-400 hover:text-gray-600 flex-shrink-0">←</Link>
-          <h1 className="font-bold text-primary font-mono text-lg">{booking.bookingNumber}</h1>
-          <span className={`text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0 ${STATUS_COLORS[booking.status]}`}>
-            {booking.status}
-          </span>
-        </div>
-        <div className="flex gap-2">
-          <a href={downloadPDF(booking._id)} target="_blank" rel="noreferrer"
-            className="bg-green-600 text-white px-4 py-2.5 rounded-xl text-xs font-semibold hover:bg-green-700 active:scale-95 transition-all shadow-sm">
-            📥 PDF
-          </a>
-          <Link to={`/bookings/${id}/print`}
-            className="bg-gray-700 text-white px-4 py-2.5 rounded-xl text-xs font-semibold hover:bg-gray-800 active:scale-95 transition-all shadow-sm">
-            🖨️ Print
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* ── HEADER BANNER ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-sm">
+        <div className="space-y-2">
+          <Link
+            to="/bookings"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-800 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>All Bookings</span>
           </Link>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            <span className="font-mono text-sm font-bold text-amber-800 bg-amber-100 border border-amber-300 px-3 py-1 rounded-xl">
+              {booking.bookingNumber}
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusCfg.badge}`}
+            >
+              <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
+              {statusCfg.label}
+            </span>
+          </div>
+
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {booking.customerName}
+          </h1>
+          <p className="text-xs text-slate-500 flex items-center gap-3">
+            <span>📞 {booking.phone}</span>
+            <span>•</span>
+            <span>📅 Event: {new Date(booking.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
+          </p>
         </div>
-      </div>
 
-      {/* Customer */}
-      <div className="bg-white rounded-2xl shadow-sm p-4">
-        <h2 className="text-base font-bold text-gray-700 mb-3">👤 Customer Details</h2>
-        <div className="grid grid-cols-2 gap-y-2 text-sm">
-          {[
-            [t('customer_name'), booking.customerName],
-            [t('phone'),         booking.phone],
-            [t('event_date'),    new Date(booking.eventDate).toLocaleDateString('en-IN')],
-            booking.returnDate && [t('return_date'), new Date(booking.returnDate).toLocaleDateString('en-IN')],
-            [t('event_type'),    booking.eventType],
-          ].filter(Boolean).map(([label, val]) => (
-            <div key={label}>
-              <p className="text-xs text-gray-400">{label}</p>
-              <p className="font-medium text-gray-800">{val}</p>
-            </div>
-          ))}
-        </div>
-      </div>
+        {/* Action Controls */}
+        <div className="flex items-center gap-2 flex-wrap">
+          <a
+            href={downloadPDF(booking._id)}
+            target="_blank"
+            rel="noreferrer"
+            className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+          >
+            <FileDown className="w-4 h-4 text-emerald-600" />
+            <span>Download PDF</span>
+          </a>
 
-      {/* Items */}
-      <div className="bg-white rounded-2xl shadow-sm p-4">
-        <h2 className="text-base font-bold text-gray-700 mb-3">🏺 {t('items_booked')}</h2>
-        <div className="space-y-3">
-          {booking.items.map((item, i) => {
-            const ret     = returnedItems.find((r) => r.itemId === (item.itemId?._id || item.itemId));
-            const retQty  = ret?.returnedQuantity || 0;
-            const missing = item.quantity - retQty;
-            return (
-              <div key={i} className="bg-gray-50 rounded-xl p-3 space-y-2">
-                <div className="flex justify-between items-start">
-                  <p className="font-semibold text-sm text-gray-800">{item.itemName}</p>
-                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full ${
-                    missing > 0 ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
-                  }`}>
-                    {missing > 0 ? `-${missing}` : '✅'}
-                  </span>
-                </div>
-                <div className="flex gap-3 items-center">
-                  <div className="flex-1 text-xs text-gray-500">
-                    Booked: <strong className="text-gray-700">{item.quantity}</strong>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <label className="text-xs text-gray-500 flex-shrink-0">{t('returned_qty')}:</label>
-                    <input type="number" inputMode="numeric" min={0} max={item.quantity} value={retQty}
-                      onChange={(e) => {
-                        const upd = returnedItems.map((r) =>
-                          r.itemId === (item.itemId?._id || item.itemId)
-                            ? { ...r, returnedQuantity: parseInt(e.target.value) || 0 }
-                            : r
-                        );
-                        setReturnedItems(upd);
-                      }}
-                      className="w-16 border rounded-lg px-2 py-1.5 text-center text-sm focus:outline-none focus:ring-2 focus:ring-blue-300" />
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-        <button onClick={handleReturnUpdate}
-          className="mt-3 w-full bg-primary text-white py-3 rounded-xl text-sm font-semibold hover:bg-blue-800 active:scale-95 transition-all">
-          {t('update_return')}
-        </button>
-      </div>
+          <Link
+            to={`/bookings/${id}/print`}
+            className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+          >
+            <Printer className="w-4 h-4 text-slate-500" />
+            <span>Print Receipt</span>
+          </Link>
 
-      {/* Shortage */}
-      {booking.shortageItems?.length > 0 && (
-        <div className="bg-orange-50 border border-orange-200 rounded-2xl p-4">
-          <h2 className="text-sm font-bold text-orange-700 mb-2">⚠️ {t('shortage_items')}</h2>
-          {booking.shortageItems.map((s, i) => (
-            <p key={i} className="text-sm text-orange-700">• {s.itemName}: {s.shortageQty} units from external vendor</p>
-          ))}
-        </div>
-      )}
-
-      {/* Financial */}
-      <FinancialPanel booking={booking} onUpdate={load} />
-
-      {/* Status */}
-      <div className="bg-white rounded-2xl shadow-sm p-4">
-        <h2 className="text-base font-bold text-gray-700 mb-3">🔄 {t('update_status')}</h2>
-        <div className="flex gap-2">
-          <select value={newStatus} onChange={(e) => setNewStatus(e.target.value)}
-            className="flex-1 border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            {STATUS_OPTIONS.map((s) => <option key={s}>{s}</option>)}
-          </select>
-          <button onClick={handleStatusUpdate}
-            className="bg-secondary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 active:scale-95 transition-all">
-            {t('save')}
+          <button
+            onClick={handleDelete}
+            className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl transition-all"
+            title="Delete Booking"
+          >
+            <Trash2 className="w-4 h-4" />
           </button>
         </div>
       </div>
 
-      {/* Notes */}
-      {booking.notes && (
-        <div className="bg-white rounded-2xl shadow-sm p-4">
-          <p className="text-xs font-medium text-gray-400 mb-1">{t('notes')}</p>
-          <p className="text-sm text-gray-700">{booking.notes}</p>
+      {/* ── 2-COLUMN MAIN CONTENT ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* LEFT COLUMN: ORDER INFO & VESSELS RETURN FLOW (7 COLS) */}
+        <div className="lg:col-span-7 space-y-6">
+          {/* Customer & Event Schedule Card */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                <User className="w-4 h-4" />
+              </div>
+              <h3 className="font-bold text-slate-900 text-sm">Customer & Order Details</h3>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+              <div>
+                <p className="text-slate-400 font-semibold mb-0.5">Customer Name</p>
+                <p className="font-bold text-slate-900">{booking.customerName}</p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-semibold mb-0.5">Phone Number</p>
+                <p className="font-bold text-slate-900">{booking.phone}</p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-semibold mb-0.5">Event Type</p>
+                <p className="font-bold text-slate-900">{booking.eventType || 'General'}</p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-semibold mb-0.5">Event Date</p>
+                <p className="font-bold text-slate-900">
+                  {new Date(booking.eventDate).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-semibold mb-0.5">Return Date</p>
+                <p className="font-bold text-slate-900">
+                  {booking.returnDate
+                    ? new Date(booking.returnDate).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })
+                    : 'Not specified'}
+                </p>
+              </div>
+
+              <div>
+                <p className="text-slate-400 font-semibold mb-0.5">Booking Created</p>
+                <p className="font-medium text-slate-600">
+                  {new Date(booking.createdAt).toLocaleDateString('en-IN', {
+                    day: 'numeric',
+                    month: 'short',
+                  })}
+                </p>
+              </div>
+            </div>
+          </div>
+
+          {/* Booked Items & Return Flow Card */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                  <Package className="w-4 h-4" />
+                </div>
+                <div>
+                  <h3 className="font-bold text-slate-900 text-sm">Vessels & Return Reconciliation</h3>
+                  <p className="text-[11px] text-slate-400">Record physical returns to track missing items</p>
+                </div>
+              </div>
+
+              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+                {booking.items.length} {booking.items.length === 1 ? 'Vessel' : 'Vessels'}
+              </span>
+            </div>
+
+            {/* Items Return Table */}
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-left text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
+                    <th className="px-4 py-3">Vessel Item</th>
+                    <th className="px-3 py-3 text-center">Booked</th>
+                    <th className="px-3 py-3 text-center">Returned</th>
+                    <th className="px-4 py-3 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {booking.items.map((item, i) => {
+                    const ret = returnedItems.find(
+                      (r) => r.itemId === (item.itemId?._id || item.itemId)
+                    );
+                    const retQty = ret?.returnedQuantity || 0;
+                    const missing = Math.max(0, item.quantity - retQty);
+
+                    return (
+                      <tr key={i} className="hover:bg-slate-50/70 transition-colors">
+                        <td className="px-4 py-3 font-bold text-slate-800">{item.itemName}</td>
+                        <td className="px-3 py-3 text-center font-bold text-slate-700">
+                          {item.quantity}
+                        </td>
+                        <td className="px-3 py-3 text-center">
+                          <input
+                            type="number"
+                            min={0}
+                            max={item.quantity}
+                            value={retQty}
+                            onChange={(e) => {
+                              const val = Math.min(
+                                item.quantity,
+                                Math.max(0, parseInt(e.target.value) || 0)
+                              );
+                              setReturnedItems((prev) =>
+                                prev.map((r) =>
+                                  r.itemId === (item.itemId?._id || item.itemId)
+                                    ? { ...r, returnedQuantity: val }
+                                    : r
+                                )
+                              );
+                            }}
+                            className="w-16 border border-slate-200 rounded-lg px-2 py-1 text-center font-bold text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                          />
+                        </td>
+                        <td className="px-4 py-3 text-center">
+                          {missing > 0 ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                              -{missing} Missing
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3" /> Returned
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pt-2">
+              <button
+                onClick={handleReturnUpdate}
+                disabled={savingReturns}
+                className="w-full py-3 bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 disabled:opacity-50 text-white rounded-xl text-xs font-bold shadow-md shadow-amber-500/20 active:scale-95 transition-all flex items-center justify-center gap-1.5"
+              >
+                {savingReturns ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+                <span>{savingReturns ? 'Saving Returns...' : 'Save Returned Quantities'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Shortage Alert (if any) */}
+          {booking.shortageItems?.length > 0 && (
+            <div className="bg-amber-50 border border-amber-200/90 rounded-3xl p-5 space-y-2">
+              <div className="flex items-center gap-2 text-amber-800 font-bold text-xs uppercase tracking-wider">
+                <AlertTriangle className="w-4 h-4 text-amber-600" />
+                <span>External Vendor Sourcing Required</span>
+              </div>
+              <div className="space-y-1 text-xs text-amber-900">
+                {booking.shortageItems.map((s, i) => (
+                  <p key={i}>
+                    • <strong>{s.itemName}</strong>: {s.shortageQty} units sourced externally
+                  </p>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Notes Card */}
+          {booking.notes && (
+            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-2">
+              <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Special Notes</p>
+              <p className="text-xs text-slate-700 leading-relaxed">{booking.notes}</p>
+            </div>
+          )}
         </div>
-      )}
+
+        {/* RIGHT COLUMN: FINANCIALS & STATUS FLOW (5 COLS) */}
+        <div className="lg:col-span-5 space-y-6">
+          {/* Financial Summary */}
+          <FinancialPanel booking={booking} onUpdate={loadData} />
+
+          {/* Status Workflow Card */}
+          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+            <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                <Clock className="w-4 h-4" />
+              </div>
+              <div>
+                <h3 className="font-bold text-slate-900 text-sm">Order Status Workflow</h3>
+                <p className="text-[11px] text-slate-400">Update fulfillment and dispatch lifecycle</p>
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Select Status
+                </label>
+                <select
+                  value={newStatus}
+                  onChange={(e) => setNewStatus(e.target.value)}
+                  className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500/30 cursor-pointer"
+                >
+                  {STATUS_OPTIONS.map((s) => (
+                    <option key={s} value={s}>
+                      {s}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <button
+                onClick={handleStatusUpdate}
+                disabled={savingStatus || newStatus === booking.status}
+                className="w-full py-3 bg-slate-900 hover:bg-slate-800 disabled:opacity-40 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95"
+              >
+                {savingStatus ? (
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                ) : (
+                  <CheckCircle2 className="w-4 h-4" />
+                )}
+                <span>Update Lifecycle Status</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
