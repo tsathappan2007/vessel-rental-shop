@@ -1,172 +1,496 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import {
+  CalendarCheck,
+  PlusCircle,
+  Search,
+  Calendar,
+  Eye,
+  FileDown,
+  Trash2,
+  Clock,
+  CheckCircle2,
+  AlertCircle,
+  User,
+  Phone,
+  IndianRupee,
+  X,
+  Filter,
+  Sparkles,
+  ArrowUpRight,
+  PackageOpen
+} from 'lucide-react';
 import { getBookings, deleteBooking, downloadPDF } from '../services/api';
 
-const STATUS_COLORS = {
-  Booked:             'bg-blue-100 text-blue-800',
-  Issued:             'bg-yellow-100 text-yellow-800',
-  'Partially Returned': 'bg-orange-100 text-orange-800',
-  Returned:           'bg-green-100 text-green-800',
+const STATUS_CONFIG = {
+  Booked: {
+    label: 'Booked',
+    badge: 'bg-blue-50 text-blue-700 border-blue-200',
+    dot: 'bg-blue-500',
+  },
+  Issued: {
+    label: 'Issued',
+    badge: 'bg-amber-50 text-amber-700 border-amber-200',
+    dot: 'bg-amber-500',
+  },
+  'Partially Returned': {
+    label: 'Partially Returned',
+    badge: 'bg-orange-50 text-orange-700 border-orange-200',
+    dot: 'bg-orange-500',
+  },
+  Returned: {
+    label: 'Returned',
+    badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    dot: 'bg-emerald-500',
+  },
 };
 
 export default function Bookings() {
   const { t } = useTranslation();
-  const [bookings, setBookings]     = useState([]);
-  const [loading, setLoading]       = useState(true);
+  const [bookings, setBookings] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [filterStatus, setFilterStatus] = useState('');
   const [filterDate, setFilterDate] = useState('');
-  const [search, setSearch]         = useState('');
+  const [search, setSearch] = useState('');
 
   const load = async () => {
     setLoading(true);
     try {
       const params = {};
       if (filterStatus) params.status = filterStatus;
-      if (filterDate)   params.date   = filterDate;
-      if (search)       params.search = search;
+      if (filterDate) params.date = filterDate;
+      if (search) params.search = search;
       const res = await getBookings(params);
-      setBookings(res.data.data);
-    } catch { toast.error(t('error_occurred')); }
-    finally { setLoading(false); }
+      setBookings(res.data.data || []);
+    } catch {
+      toast.error(t('error_occurred'));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { load(); }, [filterStatus, filterDate, search]);
+  useEffect(() => {
+    load();
+  }, [filterStatus, filterDate, search]);
 
   const handleDelete = async (id) => {
     if (!window.confirm(t('delete_confirm'))) return;
-    try { await deleteBooking(id); toast.success(t('success_deleted')); load(); }
-    catch { toast.error(t('error_occurred')); }
+    try {
+      await deleteBooking(id);
+      toast.success(t('success_deleted'));
+      load();
+    } catch {
+      toast.error(t('error_occurred'));
+    }
   };
 
+  // Metrics calculation
+  const metrics = useMemo(() => {
+    const total = bookings.length;
+    let booked = 0;
+    let issued = 0;
+    let partial = 0;
+    let returned = 0;
+
+    bookings.forEach((b) => {
+      if (b.status === 'Booked') booked++;
+      else if (b.status === 'Issued') issued++;
+      else if (b.status === 'Partially Returned') partial++;
+      else if (b.status === 'Returned') returned++;
+    });
+
+    return { total, booked, issued, partial, returned };
+  }, [bookings]);
+
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-primary">{t('bookings_title')}</h1>
-        <Link to="/bookings/new"
-          className="bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-800 active:scale-95 transition-all shadow-sm">
-          + {t('new_booking')}
-        </Link>
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* ── HEADER BANNER ── */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-sm">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold">
+            <CalendarCheck className="w-3.5 h-3.5 text-amber-600" />
+            <span>Rental Operations</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {t('bookings_title')} & Customer Orders
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+            <Clock className="w-3.5 h-3.5 text-slate-400" />
+            <span>Track customer reservations, dispatch dates, returns & payment balances</span>
+          </p>
+        </div>
+
+        {/* Action Button */}
+        <div>
+          <Link
+            to="/bookings/new"
+            className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5 active:scale-95 whitespace-nowrap"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>{t('new_booking')}</span>
+          </Link>
+        </div>
       </div>
 
-      {/* Filters */}
-      <div className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
-        <input type="text" placeholder={t('search_placeholder')} value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        <div className="flex gap-2 flex-wrap">
-          <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)}
-            className="flex-1 min-w-[130px] border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400">
-            <option value="">{t('all')} {t('status')}</option>
-            <option value="Booked">{t('status_booked')}</option>
-            <option value="Issued">{t('status_issued')}</option>
-            <option value="Partially Returned">{t('status_partial')}</option>
-            <option value="Returned">{t('status_returned')}</option>
-          </select>
-          <input type="date" value={filterDate} onChange={(e) => setFilterDate(e.target.value)}
-            className="flex-1 min-w-[140px] border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+      {/* ── KPI METRICS SUMMARY ROW ── */}
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-slate-100 text-slate-700 flex items-center justify-center flex-shrink-0">
+            <CalendarCheck className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Orders</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.total}</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center flex-shrink-0">
+            <Clock className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Booked</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.booked}</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center flex-shrink-0">
+            <AlertCircle className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Issued / Out</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.issued}</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center flex-shrink-0">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Returned</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.returned}</p>
+          </div>
+        </div>
+      </div>
+
+      {/* ── TOOLBAR: SEARCH & FILTERS ── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col md:flex-row items-stretch md:items-center gap-3">
+          {/* Search Input */}
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by customer name, phone number, or booking #..."
+              className="w-full border border-slate-200 rounded-xl pl-10 pr-9 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium text-slate-800"
+            />
+            {search && (
+              <button
+                onClick={() => setSearch('')}
+                className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+
+          {/* Status Dropdown */}
+          <div className="relative min-w-[160px]">
+            <select
+              value={filterStatus}
+              onChange={(e) => setFilterStatus(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 bg-white text-slate-800 font-medium cursor-pointer"
+            >
+              <option value="">All Statuses</option>
+              <option value="Booked">{t('status_booked')}</option>
+              <option value="Issued">{t('status_issued')}</option>
+              <option value="Partially Returned">{t('status_partial')}</option>
+              <option value="Returned">{t('status_returned')}</option>
+            </select>
+          </div>
+
+          {/* Date Picker */}
+          <div className="relative min-w-[170px]">
+            <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <input
+              type="date"
+              value={filterDate}
+              onChange={(e) => setFilterDate(e.target.value)}
+              className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium cursor-pointer"
+            />
+          </div>
+
+          {/* Reset button */}
           {(filterStatus || filterDate || search) && (
-            <button onClick={() => { setFilterStatus(''); setFilterDate(''); setSearch(''); }}
-              className="px-3 py-2.5 text-sm text-gray-500 underline">
-              Clear
+            <button
+              onClick={() => {
+                setFilterStatus('');
+                setFilterDate('');
+                setSearch('');
+              }}
+              className="px-3.5 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-bold transition-all whitespace-nowrap"
+            >
+              Clear Filters
             </button>
           )}
         </div>
       </div>
 
+      {/* ── BOOKINGS CONTENT ── */}
       {loading ? (
-        <div className="flex justify-center py-20">
-          <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary" />
+        <div className="flex flex-col justify-center items-center py-28 space-y-4">
+          <div className="relative">
+            <div className="w-12 h-12 rounded-full border-4 border-amber-400/20 border-t-amber-500 animate-spin" />
+            <CalendarCheck className="w-5 h-5 text-amber-500 absolute inset-0 m-auto animate-pulse" />
+          </div>
+          <p className="text-xs text-slate-500 font-semibold tracking-wider uppercase animate-pulse">
+            Loading Bookings...
+          </p>
         </div>
       ) : bookings.length === 0 ? (
-        <div className="bg-white rounded-2xl shadow-sm p-10 text-center text-gray-400 text-sm">
-          {t('no_bookings')}
+        /* Modern Clean Empty State */
+        <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-12 text-center max-w-xl mx-auto space-y-4">
+          <div className="w-16 h-16 rounded-3xl bg-amber-500/10 text-amber-600 flex items-center justify-center mx-auto shadow-inner">
+            <PackageOpen className="w-8 h-8" />
+          </div>
+          <div className="space-y-1">
+            <h2 className="text-lg font-bold text-slate-900">No Bookings Found</h2>
+            <p className="text-xs sm:text-sm text-slate-500">
+              {filterStatus || filterDate || search
+                ? 'No rental orders match your filter criteria. Try resetting the filters.'
+                : 'There are currently no vessel bookings recorded. Create your first booking to start managing orders.'}
+            </p>
+          </div>
+          <div className="pt-2">
+            {filterStatus || filterDate || search ? (
+              <button
+                onClick={() => {
+                  setFilterStatus('');
+                  setFilterDate('');
+                  setSearch('');
+                }}
+                className="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-all"
+              >
+                Reset All Filters
+              </button>
+            ) : (
+              <Link
+                to="/bookings/new"
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all"
+              >
+                <PlusCircle className="w-4 h-4" />
+                <span>Create First Booking</span>
+              </Link>
+            )}
+          </div>
         </div>
       ) : (
         <>
-          {/* Mobile: cards */}
+          {/* ── MOBILE CARDS VIEW ── */}
           <div className="md:hidden space-y-3">
-            {bookings.map((b) => (
-              <div key={b._id} className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <p className="font-bold text-primary text-sm font-mono">{b.bookingNumber}</p>
-                    <p className="font-semibold text-gray-800 mt-0.5">{b.customerName}</p>
-                    <p className="text-xs text-gray-500">{b.phone}</p>
+            {bookings.map((b) => {
+              const statusCfg = STATUS_CONFIG[b.status] || {
+                label: b.status,
+                badge: 'bg-slate-100 text-slate-700 border-slate-200',
+                dot: 'bg-slate-500',
+              };
+
+              return (
+                <div
+                  key={b._id}
+                  className="bg-white rounded-2xl border border-slate-200/80 shadow-sm p-4 space-y-3"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-mono text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded-md border border-amber-200">
+                        {b.bookingNumber}
+                      </span>
+                      <h3 className="font-bold text-slate-900 text-base mt-1.5">{b.customerName}</h3>
+                      <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                        <Phone className="w-3 h-3 text-slate-400" />
+                        <span>{b.phone}</span>
+                      </p>
+                    </div>
+
+                    <span
+                      className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border ${statusCfg.badge}`}
+                    >
+                      <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
+                      {statusCfg.label}
+                    </span>
                   </div>
-                  <span className={`text-xs font-bold px-2.5 py-1 rounded-full flex-shrink-0 ${STATUS_COLORS[b.status] || 'bg-gray-100 text-gray-700'}`}>
-                    {b.status}
-                  </span>
+
+                  <div className="flex items-center justify-between text-xs text-slate-500 pt-2 border-t border-slate-100">
+                    <span className="flex items-center gap-1">
+                      <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                      {new Date(b.eventDate).toLocaleDateString('en-IN', {
+                        day: 'numeric',
+                        month: 'short',
+                        year: 'numeric',
+                      })}
+                    </span>
+                    <span className="font-black text-slate-900 text-sm">
+                      ₹{b.totalAmount?.toLocaleString('en-IN') || 0}
+                    </span>
+                  </div>
+
+                  <div className="flex gap-2 pt-1 border-t border-slate-50">
+                    <Link
+                      to={`/bookings/${b._id}`}
+                      className="flex-1 flex items-center justify-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl text-xs font-bold transition-all"
+                    >
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>{t('view_details')}</span>
+                    </Link>
+
+                    <a
+                      href={downloadPDF(b._id)}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="flex-1 flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-2 rounded-xl text-xs font-bold transition-all"
+                    >
+                      <FileDown className="w-3.5 h-3.5" />
+                      <span>PDF</span>
+                    </a>
+
+                    <button
+                      onClick={() => handleDelete(b._id)}
+                      className="p-2 rounded-xl bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs transition-all"
+                      title={t('delete')}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
                 </div>
-                <div className="flex gap-4 text-xs text-gray-500">
-                  <span>📅 {new Date(b.eventDate).toLocaleDateString('en-IN')}</span>
-                  <span className="font-semibold text-gray-700">Rs. {b.totalAmount?.toLocaleString('en-IN')}</span>
-                </div>
-                <div className="flex gap-2 pt-1">
-                  <Link to={`/bookings/${b._id}`}
-                    className="flex-1 text-center bg-blue-50 text-blue-700 py-2.5 rounded-xl text-xs font-semibold hover:bg-blue-100 transition-all">
-                    👁️ {t('view_details')}
-                  </Link>
-                  <a href={downloadPDF(b._id)} target="_blank" rel="noreferrer"
-                    className="flex-1 text-center bg-green-50 text-green-700 py-2.5 rounded-xl text-xs font-semibold hover:bg-green-100 transition-all">
-                    📥 PDF
-                  </a>
-                  <button onClick={() => handleDelete(b._id)}
-                    className="flex-1 bg-red-50 text-red-700 py-2.5 rounded-xl text-xs font-semibold hover:bg-red-100 transition-all">
-                    🗑️
-                  </button>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
 
-          {/* Desktop: table */}
-          <div className="hidden md:block bg-white rounded-2xl shadow-sm overflow-x-auto">
-            <table className="w-full text-sm">
+          {/* ── DESKTOP TABLE VIEW ── */}
+          <div className="hidden md:block bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <table className="w-full text-left text-sm">
               <thead>
-                <tr className="bg-gray-50 text-left text-xs text-gray-500 uppercase tracking-wide">
-                  <th className="px-4 py-3">{t('booking_number')}</th>
-                  <th className="px-4 py-3">{t('customer_name')}</th>
-                  <th className="px-4 py-3">{t('phone')}</th>
-                  <th className="px-4 py-3">{t('event_date')}</th>
-                  <th className="px-4 py-3">{t('total_amount')}</th>
-                  <th className="px-4 py-3">{t('status')}</th>
-                  <th className="px-4 py-3">{t('actions')}</th>
+                <tr className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                  <th className="px-6 py-3.5">{t('booking_number')}</th>
+                  <th className="px-5 py-3.5">{t('customer_name')} & Contact</th>
+                  <th className="px-4 py-3.5">{t('event_date')}</th>
+                  <th className="px-4 py-3.5 text-right">{t('total_amount')}</th>
+                  <th className="px-5 py-3.5 text-center">{t('status')}</th>
+                  <th className="px-6 py-3.5 text-right">{t('actions')}</th>
                 </tr>
               </thead>
-              <tbody>
-                {bookings.map((b) => (
-                  <tr key={b._id} className="border-t hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3 font-mono text-blue-700 font-semibold">{b.bookingNumber}</td>
-                    <td className="px-4 py-3 font-medium">{b.customerName}</td>
-                    <td className="px-4 py-3 text-gray-500">{b.phone}</td>
-                    <td className="px-4 py-3">{new Date(b.eventDate).toLocaleDateString('en-IN')}</td>
-                    <td className="px-4 py-3 font-semibold">Rs. {b.totalAmount?.toLocaleString('en-IN')}</td>
-                    <td className="px-4 py-3">
-                      <span className={`text-xs font-bold px-2 py-1 rounded-full ${STATUS_COLORS[b.status] || 'bg-gray-100'}`}>
-                        {b.status}
-                      </span>
-                    </td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <Link to={`/bookings/${b._id}`}
-                          className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-medium hover:bg-blue-100 transition-all">
-                          {t('view_details')}
-                        </Link>
-                        <a href={downloadPDF(b._id)} target="_blank" rel="noreferrer"
-                          className="px-3 py-1.5 bg-green-50 text-green-700 rounded-lg text-xs font-medium hover:bg-green-100 transition-all">
-                          PDF
-                        </a>
-                        <button onClick={() => handleDelete(b._id)}
-                          className="px-3 py-1.5 bg-red-50 text-red-700 rounded-lg text-xs font-medium hover:bg-red-100 transition-all">
-                          {t('delete')}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
+              <tbody className="divide-y divide-slate-100">
+                {bookings.map((b) => {
+                  const statusCfg = STATUS_CONFIG[b.status] || {
+                    label: b.status,
+                    badge: 'bg-slate-100 text-slate-700 border-slate-200',
+                    dot: 'bg-slate-500',
+                  };
+
+                  return (
+                    <tr key={b._id} className="hover:bg-slate-50/70 transition-colors group">
+                      {/* Booking Number */}
+                      <td className="px-6 py-4">
+                        <span className="font-mono text-xs font-bold text-amber-700 bg-amber-50 px-2.5 py-1 rounded-md border border-amber-200">
+                          {b.bookingNumber}
+                        </span>
+                      </td>
+
+                      {/* Customer Name & Phone */}
+                      <td className="px-5 py-4">
+                        <div>
+                          <p className="font-bold text-slate-900 group-hover:text-amber-600 transition-colors">
+                            {b.customerName}
+                          </p>
+                          <p className="text-xs text-slate-500 flex items-center gap-1 mt-0.5">
+                            <Phone className="w-3 h-3 text-slate-400" />
+                            <span>{b.phone}</span>
+                          </p>
+                        </div>
+                      </td>
+
+                      {/* Event Date */}
+                      <td className="px-4 py-4 text-xs">
+                        <div className="flex items-center gap-1.5 text-slate-700 font-semibold">
+                          <Calendar className="w-3.5 h-3.5 text-slate-400" />
+                          <span>
+                            {new Date(b.eventDate).toLocaleDateString('en-IN', {
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            })}
+                          </span>
+                        </div>
+                        {b.returnDate && (
+                          <p className="text-[10px] text-slate-400 mt-0.5">
+                            Return: {new Date(b.returnDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Total Amount */}
+                      <td className="px-4 py-4 text-right">
+                        <p className="font-extrabold text-slate-900">
+                          ₹{b.totalAmount?.toLocaleString('en-IN') || 0}
+                        </p>
+                        {b.advancePayment > 0 && (
+                          <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
+                            Adv: ₹{b.advancePayment.toLocaleString('en-IN')}
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Status */}
+                      <td className="px-5 py-4 text-center">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusCfg.badge}`}
+                        >
+                          <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
+                          {statusCfg.label}
+                        </span>
+                      </td>
+
+                      {/* Actions */}
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Link
+                            to={`/bookings/${b._id}`}
+                            className="p-2 rounded-xl text-slate-600 hover:text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all flex items-center gap-1 text-xs font-semibold"
+                            title={t('view_details')}
+                          >
+                            <Eye className="w-4 h-4" />
+                            <span className="hidden lg:inline">{t('view_details')}</span>
+                          </Link>
+
+                          <a
+                            href={downloadPDF(b._id)}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="p-2 rounded-xl text-emerald-700 hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-all flex items-center gap-1 text-xs font-semibold"
+                            title="Download PDF"
+                          >
+                            <FileDown className="w-4 h-4" />
+                            <span className="hidden lg:inline">PDF</span>
+                          </a>
+
+                          <button
+                            onClick={() => handleDelete(b._id)}
+                            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all"
+                            title={t('delete')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

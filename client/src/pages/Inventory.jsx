@@ -1,59 +1,308 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
 import {
-  getInventory, createInventory, updateInventory,
-  deleteInventory, bulkInsertInventory, checkStockForDate,
+  Package,
+  PlusCircle,
+  FileSpreadsheet,
+  Search,
+  CalendarCheck,
+  Pencil,
+  Trash2,
+  AlertTriangle,
+  Layers,
+  Sparkles,
+  X,
+  CheckCircle2,
+  Calendar,
+  IndianRupee,
+  Store,
+  RefreshCw,
+  Clock,
+  Filter
+} from 'lucide-react';
+import {
+  getInventory,
+  createInventory,
+  updateInventory,
+  deleteInventory,
+  bulkInsertInventory,
+  checkStockForDate,
 } from '../services/api';
 
-function ItemForm({ initial, onSave, onCancel }) {
+// Helper to categorize items based on traditional Tamil prefixes
+function getItemMaterial(name = '') {
+  const trimmed = name.trim();
+  if (trimmed.startsWith('சி.')) {
+    return { label: 'Steel', color: 'bg-slate-100 text-slate-700 border-slate-200' };
+  }
+  if (trimmed.startsWith('அ.') || trimmed.startsWith('அ ')) {
+    return { label: 'Aluminium', color: 'bg-sky-50 text-sky-700 border-sky-200' };
+  }
+  if (trimmed.startsWith('பி.')) {
+    return { label: 'Brass', color: 'bg-amber-50 text-amber-700 border-amber-200' };
+  }
+  return { label: 'Equipment', color: 'bg-orange-50 text-orange-700 border-orange-200' };
+}
+
+// Modal for Adding or Editing Item
+function ItemModal({ initial, isOpen, onClose, onSave }) {
   const { t } = useTranslation();
-  const [form, setForm] = useState(
-    initial || { name: '', totalStock: '', pricePerUnit: '', alertThreshold: 20, externalVendor: '' }
-  );
-  const set = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+  const [form, setForm] = useState({
+    name: '',
+    totalStock: '',
+    pricePerUnit: '',
+    alertThreshold: 20,
+    externalVendor: '',
+  });
+
+  useEffect(() => {
+    if (initial) {
+      setForm({
+        name: initial.name || '',
+        totalStock: initial.totalStock ?? '',
+        pricePerUnit: initial.pricePerUnit ?? '',
+        alertThreshold: initial.alertThreshold ?? 20,
+        externalVendor: initial.externalVendor || '',
+      });
+    } else {
+      setForm({ name: '', totalStock: '', pricePerUnit: '', alertThreshold: 20, externalVendor: '' });
+    }
+  }, [initial, isOpen]);
+
+  if (!isOpen) return null;
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) {
+      toast.error('Item name is required');
+      return;
+    }
+    onSave(form);
+  };
 
   return (
-    <div className="bg-blue-50 rounded-2xl p-4 space-y-3 border border-blue-100">
-      <p className="font-semibold text-primary text-sm">
-        {initial ? '✏️ Edit Item' : '➕ New Item'}
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">{t('item_name')} *</label>
-          <input name="name" value={form.name} onChange={set}
-            className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-lg overflow-hidden transition-all transform scale-100">
+        {/* Modal Header */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-amber-50/60 to-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+              {initial ? <Pencil className="w-4 h-4" /> : <PlusCircle className="w-5 h-5" />}
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-900 text-base">
+                {initial ? t('edit') : t('add_item')}
+              </h3>
+              <p className="text-xs text-slate-500">
+                {initial ? 'Update vessel specifications & rental pricing' : 'Register a new vessel or equipment to inventory'}
+              </p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
         </div>
-        <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">{t('total_stock')} *</label>
-          <input name="totalStock" type="number" inputMode="numeric" value={form.totalStock} onChange={set}
-            className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">Price / Unit (Rs.) *</label>
-          <input name="pricePerUnit" type="number" inputMode="decimal" min="0" value={form.pricePerUnit} onChange={set}
-            className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        </div>
-        <div>
-          <label className="block text-xs font-medium text-gray-600 mb-1">{t('alert_threshold')}</label>
-          <input name="alertThreshold" type="number" inputMode="numeric" value={form.alertThreshold} onChange={set}
-            className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        </div>
-        <div className="sm:col-span-2">
-          <label className="block text-xs font-medium text-gray-600 mb-1">{t('external_vendor')}</label>
-          <input name="externalVendor" value={form.externalVendor} onChange={set}
-            className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        </div>
+
+        {/* Modal Body */}
+        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+              {t('item_name')} <span className="text-rose-500">*</span>
+            </label>
+            <input
+              name="name"
+              type="text"
+              required
+              value={form.name}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. அ. இட்லி சட்டி / Large Cooking Pot"
+              className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium text-slate-800"
+            />
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                {t('total_stock')} <span className="text-rose-500">*</span>
+              </label>
+              <input
+                name="totalStock"
+                type="number"
+                min="0"
+                required
+                value={form.totalStock}
+                onChange={(e) => setForm({ ...form, totalStock: e.target.value })}
+                placeholder="e.g. 50"
+                className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all text-slate-800"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Price / Unit (₹) <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3.5 top-2.5 text-slate-400 text-sm font-bold">₹</span>
+                <input
+                  name="pricePerUnit"
+                  type="number"
+                  min="0"
+                  step="any"
+                  required
+                  value={form.pricePerUnit}
+                  onChange={(e) => setForm({ ...form, pricePerUnit: e.target.value })}
+                  placeholder="0"
+                  className="w-full border border-slate-200 rounded-xl pl-8 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all text-slate-800"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                {t('alert_threshold')}
+              </label>
+              <div className="relative">
+                <input
+                  name="alertThreshold"
+                  type="number"
+                  min="1"
+                  max="100"
+                  value={form.alertThreshold}
+                  onChange={(e) => setForm({ ...form, alertThreshold: e.target.value })}
+                  className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all text-slate-800"
+                />
+                <span className="absolute right-3.5 top-2.5 text-xs text-slate-400 font-bold">%</span>
+              </div>
+            </div>
+
+            <div>
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                {t('external_vendor')}
+              </label>
+              <input
+                name="externalVendor"
+                type="text"
+                value={form.externalVendor}
+                onChange={(e) => setForm({ ...form, externalVendor: e.target.value })}
+                placeholder="Optional supplier name"
+                className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all text-slate-800"
+              />
+            </div>
+          </div>
+
+          {/* Modal Actions */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-100">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              type="submit"
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{t('save')}</span>
+            </button>
+          </div>
+        </form>
       </div>
-      <div className="flex gap-2 pt-1">
-        <button onClick={() => onSave(form)}
-          className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-800 active:scale-95 transition-all">
-          {t('save')}
-        </button>
-        <button onClick={onCancel}
-          className="flex-1 bg-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-300 active:scale-95 transition-all">
-          {t('cancel')}
-        </button>
+    </div>
+  );
+}
+
+// Modal for Bulk JSON Import
+function BulkModal({ isOpen, onClose, onInsert }) {
+  const { t } = useTranslation();
+  const [jsonText, setJsonText] = useState('');
+
+  if (!isOpen) return null;
+
+  const sampleJSON = `[\n  { "name": "Cooking Pot (20L)", "totalStock": 50, "pricePerUnit": 80 },\n  { "name": "Large Ladle", "totalStock": 100, "pricePerUnit": 10 }\n]`;
+
+  const handleFillSample = () => {
+    setJsonText(sampleJSON);
+  };
+
+  const handleSubmit = () => {
+    try {
+      const parsed = JSON.parse(jsonText);
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        toast.error('JSON must be a non-empty array of items');
+        return;
+      }
+      onInsert(parsed);
+      setJsonText('');
+    } catch (e) {
+      toast.error('Invalid JSON format: ' + e.message);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/50 backdrop-blur-sm animate-fadeIn">
+      <div className="bg-white rounded-3xl shadow-2xl border border-slate-200 w-full max-w-xl overflow-hidden">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100 bg-gradient-to-r from-amber-50/60 to-white">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+              <FileSpreadsheet className="w-5 h-5" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-900 text-base">{t('bulk_insert')}</h3>
+              <p className="text-xs text-slate-500">Paste JSON array containing item specifications</p>
+            </div>
+          </div>
+          <button
+            onClick={onClose}
+            className="p-1.5 rounded-xl hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+          >
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        <div className="p-6 space-y-3">
+          <div className="flex items-center justify-between text-xs text-slate-500">
+            <span>Expected format: Array of objects</span>
+            <button
+              onClick={handleFillSample}
+              className="text-amber-600 hover:text-amber-700 font-bold underline"
+            >
+              Paste Sample Template
+            </button>
+          </div>
+
+          <textarea
+            rows={8}
+            value={jsonText}
+            onChange={(e) => setJsonText(e.target.value)}
+            placeholder={sampleJSON}
+            className="w-full font-mono text-xs border border-slate-200 rounded-xl p-3.5 focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 bg-slate-50/50 text-slate-800"
+          />
+
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-slate-100">
+            <button
+              onClick={onClose}
+              className="px-4 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-bold transition-all"
+            >
+              {t('cancel')}
+            </button>
+            <button
+              onClick={handleSubmit}
+              disabled={!jsonText.trim()}
+              className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 disabled:opacity-50 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5"
+            >
+              <CheckCircle2 className="w-4 h-4" />
+              <span>{t('insert')}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   );
@@ -61,251 +310,673 @@ function ItemForm({ initial, onSave, onCancel }) {
 
 export default function Inventory() {
   const { t } = useTranslation();
-  const [items, setItems]               = useState([]);
-  const [loading, setLoading]           = useState(true);
-  const [showForm, setShowForm]         = useState(false);
-  const [editItem, setEditItem]         = useState(null);
-  const [search, setSearch]             = useState('');
-  const [showBulk, setShowBulk]         = useState(false);
-  const [bulkText, setBulkText]         = useState('');
-  const [checkDate, setCheckDate]       = useState('');
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [activeTab, setActiveTab] = useState('ALL'); // ALL, STEEL, ALUMINIUM, BRASS, EQUIPMENT, LOW_STOCK
+
+  // Modals state
+  const [showItemModal, setShowItemModal] = useState(false);
+  const [editItem, setEditItem] = useState(null);
+  const [showBulkModal, setShowBulkModal] = useState(false);
+
+  // Availability state
+  const [showAvailabilityDrawer, setShowAvailabilityDrawer] = useState(false);
+  const [checkDate, setCheckDate] = useState('');
   const [availability, setAvailability] = useState(null);
   const [checkLoading, setCheckLoading] = useState(false);
 
-  const load = async () => {
-    try { const r = await getInventory(); setItems(r.data.data); }
-    catch { toast.error(t('error_occurred')); }
-    finally { setLoading(false); }
+  const loadData = async () => {
+    try {
+      const res = await getInventory();
+      setItems(res.data.data || []);
+    } catch {
+      toast.error(t('error_occurred'));
+    } finally {
+      setLoading(false);
+    }
   };
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => {
+    loadData();
+  }, []);
 
-  const handleSave = async (form) => {
+  const handleSave = async (formData) => {
     try {
-      editItem ? await updateInventory(editItem._id, form) : await createInventory(form);
-      toast.success(t('success_saved'));
-      setShowForm(false); setEditItem(null); load();
-    } catch { toast.error(t('error_occurred')); }
+      if (editItem) {
+        await updateInventory(editItem._id, formData);
+        toast.success(t('success_saved'));
+      } else {
+        await createInventory(formData);
+        toast.success(t('success_saved'));
+      }
+      setShowItemModal(false);
+      setEditItem(null);
+      loadData();
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error_occurred'));
+    }
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm(t('delete_confirm'))) return;
-    try { await deleteInventory(id); toast.success(t('success_deleted')); load(); }
-    catch { toast.error(t('error_occurred')); }
-  };
-
-  const handleBulk = async () => {
     try {
-      await bulkInsertInventory(JSON.parse(bulkText));
-      toast.success(t('success_saved')); setShowBulk(false); setBulkText(''); load();
-    } catch (e) { toast.error('Invalid JSON: ' + e.message); }
+      await deleteInventory(id);
+      toast.success(t('success_deleted'));
+      loadData();
+    } catch {
+      toast.error(t('error_occurred'));
+    }
   };
 
-  const handleCheckDate = async () => {
+  const handleBulkInsert = async (parsedItems) => {
+    try {
+      await bulkInsertInventory(parsedItems);
+      toast.success(t('success_saved'));
+      setShowBulkModal(false);
+      loadData();
+    } catch (e) {
+      toast.error(e.response?.data?.message || 'Failed to import items');
+    }
+  };
+
+  const handleCheckDate = async (e) => {
+    e?.preventDefault();
     if (!checkDate) return;
     setCheckLoading(true);
-    try { const r = await checkStockForDate(checkDate); setAvailability(r.data.data); }
-    catch { toast.error(t('error_occurred')); }
-    finally { setCheckLoading(false); }
+    try {
+      const r = await checkStockForDate(checkDate);
+      setAvailability(r.data.data || []);
+    } catch {
+      toast.error(t('error_occurred'));
+    } finally {
+      setCheckLoading(false);
+    }
   };
 
-  const filtered = items.filter((i) =>
-    i.name.toLowerCase().includes(search.toLowerCase())
-  );
+  // Metrics computation
+  const metrics = useMemo(() => {
+    const totalItems = items.length;
+    const totalStockUnits = items.reduce((sum, item) => sum + (item.totalStock || 0), 0);
+    const lowStockCount = items.filter((item) => (item.totalStock || 0) <= 0).length;
+    const vendorItems = items.filter((item) => item.externalVendor?.trim()).length;
+    return { totalItems, totalStockUnits, lowStockCount, vendorItems };
+  }, [items]);
 
-  if (loading) return (
-    <div className="flex justify-center items-center py-24">
-      <div className="animate-spin rounded-full h-10 w-10 border-b-2 border-primary" />
-    </div>
-  );
+  // Tab Counts
+  const tabCounts = useMemo(() => {
+    let steel = 0;
+    let aluminium = 0;
+    let brass = 0;
+    let equipment = 0;
+    let lowStock = 0;
+
+    items.forEach((item) => {
+      const mat = getItemMaterial(item.name);
+      if (mat.label === 'Steel') steel++;
+      else if (mat.label === 'Aluminium') aluminium++;
+      else if (mat.label === 'Brass') brass++;
+      else equipment++;
+
+      if ((item.totalStock || 0) <= (item.alertThreshold || 20) / 100 * (item.totalStock || 10) || item.totalStock === 0) {
+        lowStock++;
+      }
+    });
+
+    return { steel, aluminium, brass, equipment, lowStock };
+  }, [items]);
+
+  // Filtering items
+  const filtered = useMemo(() => {
+    return items.filter((item) => {
+      // Tab filter
+      if (activeTab === 'STEEL' && !item.name.trim().startsWith('சி.')) return false;
+      if (activeTab === 'ALUMINIUM' && !item.name.trim().startsWith('அ.') && !item.name.trim().startsWith('அ ')) return false;
+      if (activeTab === 'BRASS' && !item.name.trim().startsWith('பி.')) return false;
+      if (activeTab === 'EQUIPMENT') {
+        const trimmed = item.name.trim();
+        if (trimmed.startsWith('சி.') || trimmed.startsWith('அ.') || trimmed.startsWith('அ ') || trimmed.startsWith('பி.')) return false;
+      }
+      if (activeTab === 'LOW_STOCK') {
+        const threshold = (item.alertThreshold || 20) / 100 * item.totalStock;
+        if (item.totalStock > threshold && item.totalStock > 0) return false;
+      }
+
+      // Search query
+      if (search.trim()) {
+        const q = search.toLowerCase();
+        return (
+          item.name.toLowerCase().includes(q) ||
+          item.externalVendor?.toLowerCase().includes(q)
+        );
+      }
+
+      return true;
+    });
+  }, [items, search, activeTab]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col justify-center items-center py-36 space-y-4">
+        <div className="relative">
+          <div className="w-14 h-14 rounded-full border-4 border-amber-400/20 border-t-amber-500 animate-spin" />
+          <Package className="w-6 h-6 text-amber-500 absolute inset-0 m-auto animate-pulse" />
+        </div>
+        <p className="text-xs text-slate-500 font-semibold tracking-wider uppercase animate-pulse">
+          Loading Vessel Inventory...
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div className="space-y-4">
-      {/* Header */}
-      <div className="flex items-center justify-between gap-2">
-        <h1 className="text-xl font-bold text-primary">{t('inventory_title')}</h1>
-        <div className="flex gap-2">
-          <button onClick={() => { setShowForm(true); setEditItem(null); }}
-            className="bg-primary text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-800 active:scale-95 transition-all shadow-sm">
-            + {t('add_item')}
+    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+      {/* ── HEADER BANNER ── */}
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-sm">
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold">
+            <Package className="w-3.5 h-3.5 text-amber-600" />
+            <span>Store Asset Catalog</span>
+          </div>
+          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+            {t('inventory_title')}
+          </h1>
+          <p className="text-xs sm:text-sm text-slate-500 flex items-center gap-2">
+            <Store className="w-3.5 h-3.5 text-slate-400" />
+            <span>Manage cooking vessels, cutlery, appliances, pricing & stock units</span>
+          </p>
+        </div>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2.5 flex-wrap">
+          <button
+            onClick={() => {
+              setEditItem(null);
+              setShowItemModal(true);
+            }}
+            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5 active:scale-95"
+          >
+            <PlusCircle className="w-4 h-4" />
+            <span>{t('add_item')}</span>
           </button>
-          <button onClick={() => setShowBulk(!showBulk)}
-            className="bg-accent text-white px-4 py-2.5 rounded-xl text-sm font-semibold hover:opacity-90 active:scale-95 transition-all shadow-sm">
-            {t('bulk_insert')}
+
+          <button
+            onClick={() => setShowBulkModal(true)}
+            className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+          >
+            <FileSpreadsheet className="w-4 h-4 text-amber-600" />
+            <span>{t('bulk_insert')}</span>
+          </button>
+
+          <button
+            onClick={() => setShowAvailabilityDrawer(!showAvailabilityDrawer)}
+            className={`px-4 py-2.5 rounded-xl border text-xs font-semibold transition-all flex items-center gap-1.5 active:scale-95 ${
+              showAvailabilityDrawer
+                ? 'bg-amber-100 text-amber-900 border-amber-300 shadow-inner'
+                : 'bg-white hover:bg-slate-50 border-slate-200 text-slate-700 shadow-sm'
+            }`}
+          >
+            <CalendarCheck className="w-4 h-4 text-slate-500" />
+            <span>Check Availability</span>
           </button>
         </div>
       </div>
 
-      {/* Add form */}
-      {showForm && !editItem && (
-        <ItemForm onSave={handleSave} onCancel={() => setShowForm(false)} />
-      )}
-
-      {/* Bulk insert */}
-      {showBulk && (
-        <div className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
-          <p className="text-sm font-semibold">{t('paste_bulk_items')}</p>
-          <p className="text-xs text-gray-500">{`[{"name":"...","totalStock":100,"pricePerUnit":5}]`}</p>
-          <textarea rows={4} value={bulkText} onChange={(e) => setBulkText(e.target.value)}
-            className="w-full border rounded-xl px-3 py-2 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-blue-400"
-            placeholder='[{"name":"Steel Plate","totalStock":200,"pricePerUnit":5}]' />
-          <div className="flex gap-2">
-            <button onClick={handleBulk}
-              className="flex-1 bg-primary text-white py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-800 transition-all">
-              {t('insert')}
-            </button>
-            <button onClick={() => setShowBulk(false)}
-              className="flex-1 bg-gray-200 text-gray-700 py-2.5 rounded-xl text-sm font-semibold hover:bg-gray-300 transition-all">
-              {t('cancel')}
-            </button>
+      {/* ── METRIC STATS ROW ── */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center flex-shrink-0">
+            <Package className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Total Items</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.totalItems}</p>
           </div>
         </div>
-      )}
 
-      {/* Date check */}
-      <div className="bg-white rounded-2xl shadow-sm p-4 space-y-3">
-        <p className="text-sm font-semibold text-gray-700">{t('check_availability')}</p>
-        <div className="flex gap-2">
-          <input type="date" value={checkDate}
-            onChange={(e) => { setCheckDate(e.target.value); setAvailability(null); }}
-            className="flex-1 border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-          <button onClick={handleCheckDate} disabled={!checkDate || checkLoading}
-            className="bg-secondary text-white px-5 py-2.5 rounded-xl text-sm font-semibold hover:bg-blue-700 active:scale-95 transition-all disabled:opacity-50">
-            {checkLoading ? '...' : t('check')}
-          </button>
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-sky-500/10 text-sky-600 flex items-center justify-center flex-shrink-0">
+            <Layers className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Stock Units</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.totalStockUnits}</p>
+          </div>
         </div>
 
-        {availability && (
-          <div className="overflow-x-auto -mx-1">
-            <table className="w-full text-xs min-w-[500px]">
-              <thead>
-                <tr className="bg-gray-100 text-gray-600">
-                  <th className="text-left px-3 py-2 rounded-l-lg">{t('item_name')}</th>
-                  <th className="px-3 py-2">{t('total_stock')}</th>
-                  <th className="px-3 py-2">{t('booked')}</th>
-                  <th className="px-3 py-2">{t('available')}</th>
-                  <th className="px-3 py-2">Rs./Unit</th>
-                  <th className="px-3 py-2 rounded-r-lg">{t('status')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {availability.map((a) => (
-                  <tr key={a._id} className={`border-t ${a.isLow ? 'bg-red-50' : ''}`}>
-                    <td className="px-3 py-2 font-medium">{a.name}</td>
-                    <td className="px-3 py-2 text-center">{a.totalStock}</td>
-                    <td className="px-3 py-2 text-center">{a.bookedQty}</td>
-                    <td className="px-3 py-2 text-center font-bold">{a.availableQty}</td>
-                    <td className="px-3 py-2 text-center">{a.pricePerUnit || 0}</td>
-                    <td className="px-3 py-2 text-center">
-                      {a.isLow
-                        ? <span className="bg-red-100 text-red-700 px-2 py-0.5 rounded-full font-bold">⚠️ Low</span>
-                        : <span className="bg-green-100 text-green-700 px-2 py-0.5 rounded-full">✅ OK</span>
-                      }
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-rose-500/10 text-rose-600 flex items-center justify-center flex-shrink-0">
+            <AlertTriangle className="w-6 h-6" />
           </div>
-        )}
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Out of Stock</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.lowStockCount}</p>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-slate-200/80 shadow-sm flex items-center gap-4">
+          <div className="w-12 h-12 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center flex-shrink-0">
+            <Store className="w-6 h-6" />
+          </div>
+          <div>
+            <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Vendor Sourced</p>
+            <p className="text-xl sm:text-2xl font-black text-slate-900 mt-0.5">{metrics.vendorItems}</p>
+          </div>
+        </div>
       </div>
 
-      {/* Search */}
-      <div className="bg-white rounded-2xl shadow-sm">
-        <div className="p-3 border-b">
-          <input type="text" placeholder={t('search_placeholder')} value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full border rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-400" />
-        </div>
-
-        {/* Mobile: card list */}
-        <div className="md:hidden divide-y">
-          {filtered.length === 0 ? (
-            <p className="text-center py-10 text-gray-400 text-sm">{t('no_items')}</p>
-          ) : filtered.map((item) => (
-            <div key={item._id}>
-              <div className="p-4 space-y-2">
-                <div className="flex items-start justify-between gap-2">
-                  <p className="font-semibold text-gray-800 text-sm">{item.name}</p>
-                  <span className="text-sm font-bold text-green-700 flex-shrink-0">
-                    Rs. {(item.pricePerUnit || 0).toLocaleString('en-IN')}
-                  </span>
-                </div>
-                <div className="flex gap-4 text-xs text-gray-500">
-                  <span>Stock: <strong className="text-gray-700">{item.totalStock}</strong></span>
-                  <span>Alert: <strong className="text-gray-700">{item.alertThreshold}%</strong></span>
-                  {item.externalVendor && <span className="truncate">Vendor: {item.externalVendor}</span>}
-                </div>
-                <div className="flex gap-2 pt-1">
-                  <button onClick={() => setEditItem(item)}
-                    className="flex-1 bg-blue-50 text-blue-700 py-2 rounded-xl text-xs font-semibold hover:bg-blue-100 transition-all">
-                    ✏️ {t('edit')}
-                  </button>
-                  <button onClick={() => handleDelete(item._id)}
-                    className="flex-1 bg-red-50 text-red-700 py-2 rounded-xl text-xs font-semibold hover:bg-red-100 transition-all">
-                    🗑️ {t('delete')}
-                  </button>
-                </div>
+      {/* ── COLLAPSIBLE AVAILABILITY CHECKER ── */}
+      {showAvailabilityDrawer && (
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-sm p-6 space-y-5 animate-fadeIn">
+          <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                <CalendarCheck className="w-4 h-4" />
               </div>
-              {editItem?._id === item._id && (
-                <div className="px-4 pb-4">
-                  <ItemForm initial={editItem} onSave={handleSave} onCancel={() => setEditItem(null)} />
-                </div>
+              <div>
+                <h2 className="font-bold text-slate-900 text-sm sm:text-base">{t('check_availability')}</h2>
+                <p className="text-xs text-slate-500">Query booked vs available quantities for upcoming event dates</p>
+              </div>
+            </div>
+            <button
+              onClick={() => {
+                setShowAvailabilityDrawer(false);
+                setAvailability(null);
+              }}
+              className="p-1 rounded-lg hover:bg-slate-100 text-slate-400 hover:text-slate-600 transition-colors"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <form onSubmit={handleCheckDate} className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <div className="relative flex-1">
+              <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="date"
+                required
+                value={checkDate}
+                onChange={(e) => {
+                  setCheckDate(e.target.value);
+                  setAvailability(null);
+                }}
+                className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const today = new Date().toISOString().split('T')[0];
+                  setCheckDate(today);
+                }}
+                className="px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold"
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const tomorrow = new Date();
+                  tomorrow.setDate(tomorrow.getDate() + 1);
+                  setCheckDate(tomorrow.toISOString().split('T')[0]);
+                }}
+                className="px-3 py-2.5 rounded-xl border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold"
+              >
+                Tomorrow
+              </button>
+              <button
+                type="submit"
+                disabled={!checkDate || checkLoading}
+                className="px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 disabled:opacity-50 text-white text-xs font-bold transition-all shadow-sm flex items-center justify-center gap-1.5"
+              >
+                {checkLoading ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Search className="w-4 h-4" />}
+                <span>{checkLoading ? 'Checking...' : t('check')}</span>
+              </button>
+            </div>
+          </form>
+
+          {/* Availability Results Table */}
+          {availability && (
+            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+              <table className="w-full text-xs">
+                <thead>
+                  <tr className="bg-slate-50 text-left text-slate-500 uppercase tracking-wider font-bold">
+                    <th className="px-4 py-3">{t('item_name')}</th>
+                    <th className="px-3 py-3 text-center">{t('total_stock')}</th>
+                    <th className="px-3 py-3 text-center">{t('booked')}</th>
+                    <th className="px-3 py-3 text-center">{t('available')}</th>
+                    <th className="px-3 py-3 text-center">Rental (₹)</th>
+                    <th className="px-4 py-3 text-center">{t('status')}</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {availability.map((a) => (
+                    <tr key={a._id} className={`hover:bg-slate-50/60 transition-colors ${a.isLow ? 'bg-rose-50/40' : ''}`}>
+                      <td className="px-4 py-2.5 font-semibold text-slate-800">{a.name}</td>
+                      <td className="px-3 py-2.5 text-center text-slate-600">{a.totalStock}</td>
+                      <td className="px-3 py-2.5 text-center font-bold text-amber-600">{a.bookedQty}</td>
+                      <td className="px-3 py-2.5 text-center font-bold text-emerald-700">{a.availableQty}</td>
+                      <td className="px-3 py-2.5 text-center text-slate-700">₹{a.pricePerUnit || 0}</td>
+                      <td className="px-4 py-2.5 text-center">
+                        {a.isLow ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                            <AlertTriangle className="w-3 h-3" /> Low Stock
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                            <CheckCircle2 className="w-3 h-3" /> Available
+                          </span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ── MAIN INVENTORY DIRECTORY CARD ── */}
+      <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
+        {/* Search & Category Filter Toolbar */}
+        <div className="p-4 sm:p-6 border-b border-slate-100 space-y-4">
+          {/* Top row: search + quick counts */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="relative flex-1 max-w-md">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+              <input
+                type="text"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Search by vessel name in Tamil or English..."
+                className="w-full border border-slate-200 rounded-xl pl-10 pr-9 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 transition-all font-medium text-slate-800"
+              />
+              {search && (
+                <button
+                  onClick={() => setSearch('')}
+                  className="absolute right-3 top-3 text-slate-400 hover:text-slate-600"
+                >
+                  <X className="w-4 h-4" />
+                </button>
               )}
             </div>
-          ))}
+
+            <div className="text-xs text-slate-500 font-medium">
+              Showing <strong className="text-slate-800">{filtered.length}</strong> of{' '}
+              <strong className="text-slate-800">{items.length}</strong> catalog items
+            </div>
+          </div>
+
+          {/* Bottom row: Material category pills */}
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-1 text-xs">
+            <button
+              onClick={() => setActiveTab('ALL')}
+              className={`px-3 py-1.5 rounded-xl font-bold transition-all whitespace-nowrap ${
+                activeTab === 'ALL'
+                  ? 'bg-slate-900 text-white shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              All Items ({items.length})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('STEEL')}
+              className={`px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap ${
+                activeTab === 'STEEL'
+                  ? 'bg-amber-500 text-white font-bold shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Steel / சி. ({tabCounts.steel})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('ALUMINIUM')}
+              className={`px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap ${
+                activeTab === 'ALUMINIUM'
+                  ? 'bg-amber-500 text-white font-bold shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Aluminium / அ. ({tabCounts.aluminium})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('BRASS')}
+              className={`px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap ${
+                activeTab === 'BRASS'
+                  ? 'bg-amber-500 text-white font-bold shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Brass / பி. ({tabCounts.brass})
+            </button>
+
+            <button
+              onClick={() => setActiveTab('EQUIPMENT')}
+              className={`px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap ${
+                activeTab === 'EQUIPMENT'
+                  ? 'bg-amber-500 text-white font-bold shadow-sm'
+                  : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+              }`}
+            >
+              Appliances & Stoves ({tabCounts.equipment})
+            </button>
+
+            {tabCounts.lowStock > 0 && (
+              <button
+                onClick={() => setActiveTab('LOW_STOCK')}
+                className={`px-3 py-1.5 rounded-xl font-semibold transition-all whitespace-nowrap flex items-center gap-1 ${
+                  activeTab === 'LOW_STOCK'
+                    ? 'bg-rose-600 text-white font-bold shadow-sm'
+                    : 'bg-rose-50 text-rose-700 hover:bg-rose-100'
+                }`}
+              >
+                <AlertTriangle className="w-3.5 h-3.5" />
+                <span>Low / Zero Stock ({tabCounts.lowStock})</span>
+              </button>
+            )}
+          </div>
         </div>
 
-        {/* Desktop: table */}
+        {/* ── DESKTOP TABLE ── */}
         <div className="hidden md:block overflow-x-auto">
-          <table className="w-full text-sm">
+          <table className="w-full text-left text-sm">
             <thead>
-              <tr className="bg-gray-50 text-left text-xs text-gray-500 uppercase tracking-wide">
-                <th className="px-4 py-3">{t('item_name')}</th>
-                <th className="px-4 py-3">{t('total_stock')}</th>
-                <th className="px-4 py-3">Price/Unit (Rs.)</th>
-                <th className="px-4 py-3">{t('alert_threshold')}</th>
-                <th className="px-4 py-3">{t('external_vendor')}</th>
-                <th className="px-4 py-3">{t('actions')}</th>
+              <tr className="bg-slate-50/80 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200/80">
+                <th className="px-6 py-3.5">Material & Item Name</th>
+                <th className="px-4 py-3.5 text-center">Total Stock</th>
+                <th className="px-4 py-3.5 text-center">Rental Price</th>
+                <th className="px-4 py-3.5 text-center">Alert Limit</th>
+                <th className="px-4 py-3.5">External Vendor</th>
+                <th className="px-6 py-3.5 text-right">Actions</th>
               </tr>
             </thead>
-            <tbody>
+            <tbody className="divide-y divide-slate-100">
               {filtered.length === 0 ? (
-                <tr><td colSpan={6} className="text-center py-10 text-gray-400">{t('no_items')}</td></tr>
-              ) : filtered.map((item) => (
-                <React.Fragment key={item._id}>
-                  <tr className="border-t hover:bg-gray-50 transition-colors">
-                    <td className="px-4 py-3 font-medium">{item.name}</td>
-                    <td className="px-4 py-3">{item.totalStock}</td>
-                    <td className="px-4 py-3 font-semibold text-green-700">
-                      Rs. {(item.pricePerUnit || 0).toLocaleString('en-IN')}
-                    </td>
-                    <td className="px-4 py-3">{item.alertThreshold}%</td>
-                    <td className="px-4 py-3 text-gray-500">{item.externalVendor || '—'}</td>
-                    <td className="px-4 py-3">
-                      <div className="flex gap-2">
-                        <button onClick={() => setEditItem(item)}
-                          className="px-3 py-1.5 bg-blue-50 text-blue-700 rounded-lg text-xs font-medium hover:bg-blue-100 transition-all">
-                          {t('edit')}
-                        </button>
-                        <button onClick={() => handleDelete(item._id)}
-                          className="px-3 py-1.5 bg-red-50 text-red-700 rounded-lg text-xs font-medium hover:bg-red-100 transition-all">
-                          {t('delete')}
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                  {editItem?._id === item._id && (
-                    <tr><td colSpan={6} className="px-4 pb-4">
-                      <ItemForm initial={editItem} onSave={handleSave} onCancel={() => setEditItem(null)} />
-                    </td></tr>
-                  )}
-                </React.Fragment>
-              ))}
+                <tr>
+                  <td colSpan={6} className="text-center py-16 text-slate-400">
+                    <Package className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+                    <p className="text-sm font-semibold text-slate-600">No vessels found</p>
+                    <p className="text-xs text-slate-400 mt-0.5">Try altering your search or category filter</p>
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((item) => {
+                  const mat = getItemMaterial(item.name);
+                  const isLow = (item.totalStock || 0) <= 0;
+
+                  return (
+                    <tr key={item._id} className="hover:bg-slate-50/70 transition-colors group">
+                      {/* Name & Material Tag */}
+                      <td className="px-6 py-4">
+                        <div className="flex items-center gap-3">
+                          <span
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold border uppercase tracking-wider ${mat.color}`}
+                          >
+                            {mat.label}
+                          </span>
+                          <span className="font-bold text-slate-900 group-hover:text-amber-600 transition-colors">
+                            {item.name}
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Stock */}
+                      <td className="px-4 py-4 text-center">
+                        <span
+                          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold ${
+                            isLow
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                              : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                          }`}
+                        >
+                          <span
+                            className={`w-1.5 h-1.5 rounded-full ${isLow ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                          />
+                          {item.totalStock} units
+                        </span>
+                      </td>
+
+                      {/* Price */}
+                      <td className="px-4 py-4 text-center font-bold text-slate-800">
+                        {item.pricePerUnit > 0 ? (
+                          <span className="text-slate-900 font-extrabold">₹{item.pricePerUnit}</span>
+                        ) : (
+                          <span className="text-slate-400 text-xs font-semibold">₹0 (Unpriced)</span>
+                        )}
+                      </td>
+
+                      {/* Alert Limit */}
+                      <td className="px-4 py-4 text-center text-xs font-medium text-slate-500">
+                        {item.alertThreshold || 20}%
+                      </td>
+
+                      {/* Vendor */}
+                      <td className="px-4 py-4 text-xs">
+                        {item.externalVendor ? (
+                          <span className="inline-block px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 font-medium">
+                            {item.externalVendor}
+                          </span>
+                        ) : (
+                          <span className="text-slate-300 font-semibold">—</span>
+                        )}
+                      </td>
+
+                      {/* Actions */}
+                      <td className="px-6 py-4 text-right">
+                        <div className="flex items-center justify-end gap-1.5">
+                          <button
+                            onClick={() => {
+                              setEditItem(item);
+                              setShowItemModal(true);
+                            }}
+                            className="p-2 rounded-xl text-slate-600 hover:text-amber-600 hover:bg-amber-50 border border-transparent hover:border-amber-200 transition-all"
+                            title={t('edit')}
+                          >
+                            <Pencil className="w-4 h-4" />
+                          </button>
+                          <button
+                            onClick={() => handleDelete(item._id)}
+                            className="p-2 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-200 transition-all"
+                            title={t('delete')}
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
             </tbody>
           </table>
         </div>
+
+        {/* ── MOBILE CARDS ── */}
+        <div className="md:hidden divide-y divide-slate-100">
+          {filtered.length === 0 ? (
+            <div className="text-center py-12 text-slate-400 p-4">
+              <Package className="w-10 h-10 mx-auto text-slate-300 mb-2" />
+              <p className="text-sm font-semibold text-slate-600">No vessels found</p>
+            </div>
+          ) : (
+            filtered.map((item) => {
+              const mat = getItemMaterial(item.name);
+              const isLow = (item.totalStock || 0) <= 0;
+
+              return (
+                <div key={item._id} className="p-4 space-y-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold border mb-1 ${mat.color}`}>
+                        {mat.label}
+                      </span>
+                      <p className="font-bold text-slate-900 text-sm">{item.name}</p>
+                    </div>
+                    <span className="text-sm font-black text-slate-900">
+                      ₹{item.pricePerUnit || 0}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-3 text-xs text-slate-500">
+                    <span
+                      className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full font-bold ${
+                        isLow ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-800'
+                      }`}
+                    >
+                      Stock: {item.totalStock}
+                    </span>
+                    <span>Alert: {item.alertThreshold || 20}%</span>
+                    {item.externalVendor && <span>Vendor: {item.externalVendor}</span>}
+                  </div>
+
+                  <div className="flex gap-2 pt-1 border-t border-slate-50">
+                    <button
+                      onClick={() => {
+                        setEditItem(item);
+                        setShowItemModal(true);
+                      }}
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl text-xs font-bold transition-all"
+                    >
+                      <Pencil className="w-3.5 h-3.5" />
+                      <span>{t('edit')}</span>
+                    </button>
+                    <button
+                      onClick={() => handleDelete(item._id)}
+                      className="flex-1 flex items-center justify-center gap-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 py-2 rounded-xl text-xs font-bold transition-all"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>{t('delete')}</span>
+                    </button>
+                  </div>
+                </div>
+              );
+            })
+          )}
+        </div>
       </div>
+
+      {/* ── MODALS ── */}
+      <ItemModal
+        initial={editItem}
+        isOpen={showItemModal}
+        onClose={() => {
+          setShowItemModal(false);
+          setEditItem(null);
+        }}
+        onSave={handleSave}
+      />
+
+      <BulkModal
+        isOpen={showBulkModal}
+        onClose={() => setShowBulkModal(false)}
+        onInsert={handleBulkInsert}
+      />
     </div>
   );
 }

@@ -3,6 +3,8 @@ const mongoose = require('mongoose');
 const Inventory = require('../models/Inventory.model');
 const Booking = require('../models/Booking.model');
 
+const pdfItems = require('./pdf_inventory_items.json');
+
 const seedData = [
   { name: 'Large Steel Plate',      totalStock: 500, pricePerUnit: 5,   alertThreshold: 20 },
   { name: 'Medium Steel Plate',     totalStock: 400, pricePerUnit: 4,   alertThreshold: 20 },
@@ -19,6 +21,7 @@ const seedData = [
   { name: 'Steel Bowl',             totalStock: 400, pricePerUnit: 3,   alertThreshold: 20 },
   { name: 'Coffee Cup',             totalStock: 300, pricePerUnit: 2,   alertThreshold: 20 },
   { name: 'Stainless Steel Tray',   totalStock: 80,  pricePerUnit: 25,  alertThreshold: 25 },
+  ...pdfItems,
 ];
 
 async function seed() {
@@ -26,13 +29,15 @@ async function seed() {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('Connected to MongoDB');
 
-    await Inventory.insertMany(seedData, { ordered: false });
-    console.log('Cleared existing inventory');
-
-    const items = await Inventory.insertMany(seedData);
-    console.log(`Inserted ${items.length} inventory items`);
-
-    console.log('Seed complete!');
+    let inserted = 0;
+    for (const item of seedData) {
+      const exists = await Inventory.findOne({ name: item.name });
+      if (!exists) {
+        await Inventory.create(item);
+        inserted++;
+      }
+    }
+    console.log(`Seed complete! Inserted ${inserted} new items.`);
     process.exit(0);
   } catch (err) {
     console.error('Seed error:', err);
