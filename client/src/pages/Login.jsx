@@ -39,8 +39,8 @@ export default function Login() {
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />
 
         <div className="text-center space-y-2 relative z-10">
-          <div className="inline-flex items-center justify-center w-14 h-14 bg-amber-50 border border-amber-200 text-amber-600 rounded-2xl shadow-sm mb-2">
-            <Lock className="w-6 h-6 animate-pulse" />
+          <div className="inline-flex items-center justify-center w-16 h-16 mb-2">
+            <img src="/logo.png" alt="Amman Vessels Logo" className="w-16 h-16 object-contain drop-shadow-md" />
           </div>
           <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">Admin Sign In</h1>
           <p className="text-xs text-slate-500">

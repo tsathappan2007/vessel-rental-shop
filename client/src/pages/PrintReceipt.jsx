@@ -50,14 +50,17 @@ export default function PrintReceipt() {
       </button>
 
       {/* ── HEADER ── */}
-      <div className="bg-[#1e3a5f] text-white p-6 rounded-t-xl">
-        <h1 className="text-2xl font-bold">{shop.name}</h1>
-        {shop.address && (
-          <p className="text-sm opacity-80 mt-1">📍 {shop.address}</p>
-        )}
-        {shop.phone && (
-          <p className="text-sm opacity-80 mt-1">📞 {shop.phone}</p>
-        )}
+      <div className="bg-[#1e3a5f] text-white p-6 rounded-t-xl flex items-center gap-4">
+        <img src="/logo.png" alt="Amman Vessels Logo" className="w-14 h-14 object-contain drop-shadow-md rounded-2xl" />
+        <div>
+          <h1 className="text-2xl font-bold">{shop.name}</h1>
+          {shop.address && (
+            <p className="text-sm opacity-80 mt-0.5">📍 {shop.address}</p>
+          )}
+          {shop.phone && (
+            <p className="text-sm opacity-80 mt-0.5">📞 {shop.phone}</p>
+          )}
+        </div>
       </div>
 
       <div className="border border-t-0 rounded-b-xl p-6 space-y-5">

@@ -77,8 +77,12 @@ function Navbar() {
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
           {/* Logo / Brand */}
           <NavLink to="/" className="flex items-center gap-3 group">
-            <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-amber-500 to-amber-400 flex items-center justify-center text-white shadow-md shadow-amber-500/20 group-hover:scale-105 transition-transform duration-300">
-              <ChefHat className="w-5 h-5 text-white" />
+            <div className="relative w-10 h-10 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+              <img
+                src="/logo.png"
+                alt="Amman Vessels Logo"
+                className="w-10 h-10 object-contain drop-shadow-sm"
+              />
             </div>
             <div>
               <div className="flex items-center gap-1.5">
@@ -251,9 +255,13 @@ function AppRoutes() {
   if (loading) {
     return (
       <div className="flex justify-center items-center py-32">
-        <div className="relative">
-          <div className="w-12 h-12 rounded-full border-4 border-amber-400/20 border-t-amber-500 animate-spin" />
-          <ChefHat className="w-5 h-5 text-amber-500 absolute inset-0 m-auto" />
+        <div className="relative flex items-center justify-center">
+          <div className="w-14 h-14 rounded-full border-4 border-amber-400/20 border-t-amber-500 animate-spin" />
+          <img
+            src="/logo.png"
+            alt="Loading"
+            className="w-7 h-7 object-contain absolute inset-0 m-auto animate-pulse"
+          />
         </div>
       </div>
     );
