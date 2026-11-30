@@ -68,7 +68,7 @@ function Navbar() {
   return (
     <>
       <header
-        className={`sticky top-0 z-50 no-print transition-all duration-300 ${
+        className={`sticky top-0 z-40 no-print transition-all duration-300 ${
           scrolled
             ? 'bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-md py-2.5'
             : 'bg-white border-b border-slate-200/60 py-3.5'
@@ -294,7 +294,7 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden">
+        <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
           <Navbar />
           <main className="flex-1 w-full pb-28 md:pb-8">
             <AppRoutes />
