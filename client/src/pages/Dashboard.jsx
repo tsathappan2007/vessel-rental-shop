@@ -202,9 +202,9 @@ export default function Dashboard() {
   const rev = stats.revenueStats;
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-6 space-y-8">
+    <div className="max-w-7xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-6 sm:space-y-8">
       {/* ── DASHBOARD HEADER ── */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-md">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-md">
         <div className="space-y-1.5">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold">
             <Sparkles className="w-3.5 h-3.5 text-amber-600" />
@@ -228,35 +228,35 @@ export default function Dashboard() {
         </div>
 
         {/* Quick Action Navigation */}
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <Link
             to="/bookings/new"
-            className="px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center gap-1.5"
+            className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
           >
-            <PlusCircle className="w-4 h-4" />
-            <span>{t('new_booking')}</span>
+            <PlusCircle className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('new_booking')}</span>
           </Link>
 
           <Link
             to="/bookings"
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
+            className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
           >
-            <CalendarCheck className="w-4 h-4" />
-            <span>{t('nav_bookings')}</span>
+            <CalendarCheck className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('nav_bookings')}</span>
           </Link>
 
           <Link
             to="/inventory"
-            className="px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition-all flex items-center gap-1.5"
+            className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
           >
-            <Package className="w-4 h-4" />
-            <span>{t('nav_inventory')}</span>
+            <Package className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t('nav_inventory')}</span>
           </Link>
         </div>
       </div>
 
       {/* ── TOP STAT METRICS (CARDS) ── */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-4">
         {[
           {
             label: t('total_bookings'),
@@ -297,19 +297,19 @@ export default function Dashboard() {
           return (
             <div
               key={idx}
-              className={`p-5 rounded-3xl bg-white border ${item.color} shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between hover:-translate-y-1`}
+              className={`p-3.5 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border ${item.color} shadow-sm hover:shadow-md transition-all duration-200 flex flex-col justify-between hover:-translate-y-1`}
             >
               <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">
+                <span className="text-[11px] sm:text-xs font-bold text-slate-500 uppercase tracking-wider truncate mr-1">
                   {item.label}
                 </span>
-                <div className={`p-2 rounded-xl ${item.iconBg}`}>
-                  <Icon className="w-5 h-5" />
+                <div className={`p-1.5 sm:p-2 rounded-xl shrink-0 ${item.iconBg}`}>
+                  <Icon className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
               </div>
-              <div className="mt-3">
-                <p className="text-3xl font-black text-slate-900 tracking-tight">{item.value}</p>
-                <p className="text-[11px] text-slate-500 mt-1">{item.sub}</p>
+              <div className="mt-2 sm:mt-3">
+                <p className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">{item.value}</p>
+                <p className="text-[10px] sm:text-[11px] text-slate-500 mt-0.5 sm:mt-1 truncate">{item.sub}</p>
               </div>
             </div>
           );
@@ -317,18 +317,18 @@ export default function Dashboard() {
       </div>
 
       {/* ── FINANCIAL MATRIX (REVENUE BREAKDOWN) ── */}
-      <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
+      <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Wallet className="w-4 h-4 text-amber-600" />
-            <h2 className="text-sm font-bold uppercase tracking-wider text-slate-800">
+            <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-slate-800">
               {t('revenue_summary')}
             </h2>
           </div>
-          <span className="text-xs text-slate-500 font-semibold">Indian Rupees (₹)</span>
+          <span className="text-[11px] sm:text-xs text-slate-500 font-semibold">Indian Rupees (₹)</span>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-4">
           {[
             {
               label: t('total_revenue'),
@@ -359,49 +359,49 @@ export default function Dashboard() {
               desc: 'Outstanding Receivables',
             },
           ].map((r, i) => (
-            <div key={i} className={`p-4 rounded-2xl border ${r.bg} flex flex-col justify-between`}>
-              <p className="text-xs font-semibold text-slate-700">{r.label}</p>
-              <div className="my-2">
+            <div key={i} className={`p-3 sm:p-4 rounded-xl sm:rounded-2xl border ${r.bg} flex flex-col justify-between`}>
+              <p className="text-[11px] sm:text-xs font-semibold text-slate-700 truncate">{r.label}</p>
+              <div className="my-1.5 sm:my-2">
                 <span className="text-xs text-slate-500 font-medium">₹ </span>
-                <span className={`text-xl sm:text-2xl font-black ${r.color}`}>
+                <span className={`text-lg sm:text-2xl font-black ${r.color}`}>
                   {Number(r.val || 0).toLocaleString('en-IN')}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-500">{r.desc}</p>
+              <p className="text-[10px] text-slate-500 truncate">{r.desc}</p>
             </div>
           ))}
         </div>
       </div>
 
       {/* ── CHARTS ROW ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
         {/* Monthly Trend */}
-        <div className="lg:col-span-2 p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between space-y-4">
+        <div className="lg:col-span-2 p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <TrendingUp className="w-4 h-4 text-amber-600" />
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
                 {t('monthly_trend')}
               </h2>
             </div>
             <span className="text-xs text-slate-500">Past 12 Months</span>
           </div>
 
-          <div className="h-64 w-full">
+          <div className="h-56 sm:h-64 w-full">
             <Bar data={barData} options={chartOpts} />
           </div>
         </div>
 
         {/* Status Distribution */}
-        <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between space-y-4">
+        <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col justify-between space-y-4">
           <div className="flex items-center gap-2">
             <Layers className="w-4 h-4 text-amber-600" />
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            <h2 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
               {t('status_distribution')}
             </h2>
           </div>
 
-          <div className="h-64 w-full flex items-center justify-center">
+          <div className="h-56 sm:h-64 w-full flex items-center justify-center">
             {stats.statusDist.length > 0 ? (
               <Doughnut data={donutData} options={donutOpts} />
             ) : (
@@ -412,18 +412,18 @@ export default function Dashboard() {
       </div>
 
       {/* ── 30-DAY CAPACITY UTILIZATION ── */}
-      <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
+      <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <Activity className="w-4 h-4 text-sky-600" />
-            <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+            <h2 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
               {t('utilization')}
             </h2>
           </div>
           <span className="text-xs text-slate-500">Peak Rental Demand Timeline</span>
         </div>
 
-        <div className="h-60 w-full">
+        <div className="h-52 sm:h-60 w-full">
           {utilization.length > 0 ? (
             <Line data={lineData} options={chartOpts} />
           ) : (
@@ -435,13 +435,13 @@ export default function Dashboard() {
       </div>
 
       {/* ── BOTTOM OPERATIONAL INTELLIGENCE PANELS ── */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
         {/* Busiest Dates */}
-        <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
+        <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Calendar className="w-4 h-4 text-amber-600" />
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
                 {t('busiest_dates')}
               </h2>
             </div>
@@ -453,15 +453,15 @@ export default function Dashboard() {
               {stats.busiestDates.map((d, idx) => (
                 <div
                   key={d.date}
-                  className="flex items-center justify-between p-3 rounded-2xl bg-slate-50 border border-slate-200 hover:border-amber-400 transition-all"
+                  className="flex items-center justify-between p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-slate-50 border border-slate-200 hover:border-amber-400 transition-all"
                 >
-                  <div className="flex items-center gap-3">
-                    <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center">
+                  <div className="flex items-center gap-2.5 sm:gap-3">
+                    <span className="w-6 h-6 rounded-full bg-slate-200 text-slate-700 text-xs font-bold flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
-                    <span className="text-sm font-bold text-slate-800">{d.date}</span>
+                    <span className="text-xs sm:text-sm font-bold text-slate-800">{d.date}</span>
                   </div>
-                  <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1">
+                  <span className="px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800 border border-amber-200 flex items-center gap-1 shrink-0">
                     <Flame className="w-3 h-3 text-amber-600" />
                     <span>{d.count} bookings</span>
                   </span>
@@ -474,11 +474,11 @@ export default function Dashboard() {
         </div>
 
         {/* Low Stock Alerts */}
-        <div className="p-6 rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
+        <div className="p-4 sm:p-6 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm space-y-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-rose-500" />
-              <h2 className="text-sm font-bold text-slate-900 uppercase tracking-wider">
+              <h2 className="text-xs sm:text-sm font-bold text-slate-900 uppercase tracking-wider">
                 {t('low_stock_alerts')}
               </h2>
             </div>
@@ -490,15 +490,15 @@ export default function Dashboard() {
               {stats.lowStockItems.map((item, i) => (
                 <div
                   key={i}
-                  className="p-3 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between"
+                  className="p-2.5 sm:p-3 rounded-xl sm:rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-between gap-2"
                 >
-                  <div className="space-y-0.5">
-                    <p className="text-sm font-bold text-rose-800">{item.name}</p>
-                    <p className="text-[11px] text-rose-600">
+                  <div className="space-y-0.5 min-w-0">
+                    <p className="text-xs sm:text-sm font-bold text-rose-800 truncate">{item.name}</p>
+                    <p className="text-[10px] sm:text-[11px] text-rose-600">
                       Available: {item.availableStock} / Total: {item.totalStock}
                     </p>
                   </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-rose-100 text-rose-700 text-[11px] font-bold border border-rose-200">
+                  <span className="px-2 py-0.5 sm:px-2.5 sm:py-1 rounded-lg bg-rose-100 text-rose-700 text-[10px] sm:text-[11px] font-bold border border-rose-200 shrink-0">
                     Low Stock Alert
                   </span>
                 </div>

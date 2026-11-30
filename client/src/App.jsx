@@ -76,24 +76,24 @@ function Navbar() {
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
           {/* Logo / Brand */}
-          <NavLink to="/" className="flex items-center gap-3 group">
-            <div className="relative w-10 h-10 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+          <NavLink to="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
+            <div className="relative w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
               <img
                 src="/logo.png"
                 alt="Amman Vessels Logo"
-                className="w-10 h-10 object-contain drop-shadow-sm"
+                className="w-9 h-9 sm:w-10 sm:h-10 object-contain drop-shadow-sm"
               />
             </div>
-            <div>
+            <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-black text-base sm:text-lg tracking-tight text-slate-900 group-hover:text-amber-600 transition-colors">
+                <span className="font-black text-sm sm:text-base md:text-lg tracking-tight text-slate-900 group-hover:text-amber-600 transition-colors truncate max-w-[150px] xs:max-w-[210px] sm:max-w-none">
                   {t('shop_name')}
                 </span>
                 <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
                   {isAdmin ? 'ADMIN' : 'RENTALS'}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-500 tracking-wider uppercase font-semibold">
+              <p className="text-[10px] text-slate-500 tracking-wider uppercase font-semibold hidden sm:block">
                 Devakottai • Catering & Event Vessels
               </p>
             </div>
@@ -220,7 +220,7 @@ function BottomTabs() {
   if (location.pathname.includes('/print')) return null;
 
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl no-print">
+    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl no-print pb-[max(env(safe-area-inset-bottom),6px)]">
       <div className="flex">
         {links.map((l) => {
           const Icon = l.icon;
@@ -232,7 +232,7 @@ function BottomTabs() {
               key={l.to}
               to={l.to}
               end={l.end}
-              className={`flex-1 flex flex-col items-center justify-center py-2.5 gap-1 transition-all relative ${
+              className={`flex-1 flex flex-col items-center justify-center py-2 sm:py-2.5 gap-1 transition-all relative ${
                 isActive ? 'text-amber-600 font-bold' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
@@ -294,9 +294,9 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
+        <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden">
           <Navbar />
-          <main className="flex-1 w-full pb-20 md:pb-6">
+          <main className="flex-1 w-full pb-28 md:pb-8">
             <AppRoutes />
           </main>
           <BottomTabs />

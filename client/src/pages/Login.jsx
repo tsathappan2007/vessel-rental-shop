@@ -32,8 +32,8 @@ export default function Login() {
   };
 
   return (
-    <div className="min-h-[75vh] flex items-center justify-center px-4 py-12">
-      <div className="max-w-md w-full bg-white border border-slate-200/90 rounded-3xl shadow-xl p-8 sm:p-10 space-y-6 relative overflow-hidden">
+    <div className="min-h-[75vh] flex items-center justify-center px-3 sm:px-4 py-8 sm:py-12">
+      <div className="max-w-md w-full bg-white border border-slate-200/90 rounded-2xl sm:rounded-3xl shadow-xl p-5 sm:p-8 md:p-10 space-y-6 relative overflow-hidden">
         {/* Subtle accent glow */}
         <div className="absolute top-0 right-0 w-48 h-48 bg-amber-400/10 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute bottom-0 left-0 w-48 h-48 bg-blue-400/10 rounded-full blur-3xl pointer-events-none" />

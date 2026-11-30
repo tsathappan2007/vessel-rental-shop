@@ -83,7 +83,7 @@ function FinancialPanel({ booking, onUpdate }) {
   };
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+    <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 space-y-4">
       <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
         <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-600 flex items-center justify-center">
           <IndianRupee className="w-4 h-4" />
@@ -273,9 +273,9 @@ export default function BookingDetail() {
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 space-y-6">
+    <div className="max-w-6xl mx-auto px-3 sm:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* ── HEADER BANNER ── */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-6 sm:p-8 rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-sm">
+      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 p-4 sm:p-6 md:p-8 rounded-2xl sm:rounded-3xl bg-gradient-to-r from-amber-50 via-white to-orange-50 border border-amber-200/80 shadow-sm">
         <div className="space-y-2">
           <Link
             to="/bookings"
@@ -285,36 +285,36 @@ export default function BookingDetail() {
             <span>All Bookings</span>
           </Link>
 
-          <div className="flex items-center gap-3 flex-wrap">
-            <span className="font-mono text-sm font-bold text-amber-800 bg-amber-100 border border-amber-300 px-3 py-1 rounded-xl">
+          <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+            <span className="font-mono text-xs sm:text-sm font-bold text-amber-800 bg-amber-100 border border-amber-300 px-2.5 sm:px-3 py-1 rounded-xl">
               {booking.bookingNumber}
             </span>
 
             <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold border ${statusCfg.badge}`}
+              className={`inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1 rounded-full text-xs font-bold border ${statusCfg.badge}`}
             >
               <span className={`w-1.5 h-1.5 rounded-full ${statusCfg.dot}`} />
               {statusCfg.label}
             </span>
           </div>
 
-          <h1 className="text-2xl sm:text-3xl font-black text-slate-900 tracking-tight">
+          <h1 className="text-xl sm:text-3xl font-black text-slate-900 tracking-tight break-words">
             {booking.customerName}
           </h1>
-          <p className="text-xs text-slate-500 flex items-center gap-3">
+          <p className="text-xs text-slate-500 flex flex-wrap items-center gap-2 sm:gap-3">
             <span>📞 {booking.phone}</span>
-            <span>•</span>
+            <span className="hidden xs:inline">•</span>
             <span>📅 Event: {new Date(booking.eventDate).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })}</span>
           </p>
         </div>
 
         {/* Action Controls */}
-        <div className="flex items-center gap-2 flex-wrap">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <a
             href={downloadPDF(booking._id)}
             target="_blank"
             rel="noreferrer"
-            className="px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+            className="px-3 sm:px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95"
           >
             <FileDown className="w-4 h-4 text-emerald-600" />
             <span>Download PDF</span>
@@ -322,7 +322,7 @@ export default function BookingDetail() {
 
           <Link
             to={`/bookings/${id}/print`}
-            className="px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center gap-1.5 active:scale-95"
+            className="px-3 sm:px-4 py-2.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95"
           >
             <Printer className="w-4 h-4 text-slate-500" />
             <span>Print Receipt</span>
@@ -330,20 +330,21 @@ export default function BookingDetail() {
 
           <button
             onClick={handleDelete}
-            className="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl transition-all"
+            className="col-span-2 sm:col-span-1 p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 rounded-xl transition-all flex items-center justify-center gap-1.5"
             title="Delete Booking"
           >
             <Trash2 className="w-4 h-4" />
+            <span className="sm:hidden text-xs font-bold">Delete Booking</span>
           </button>
         </div>
       </div>
 
       {/* ── 2-COLUMN MAIN CONTENT ── */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-6">
         {/* LEFT COLUMN: ORDER INFO & VESSELS RETURN FLOW (7 COLS) */}
-        <div className="lg:col-span-7 space-y-6">
+        <div className="lg:col-span-7 space-y-4 sm:space-y-6">
           {/* Customer & Event Schedule Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
               <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
                 <User className="w-4 h-4" />
@@ -351,10 +352,10 @@ export default function BookingDetail() {
               <h3 className="font-bold text-slate-900 text-sm">Customer & Order Details</h3>
             </div>
 
-            <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 text-xs">
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4 text-xs">
               <div>
                 <p className="text-slate-400 font-semibold mb-0.5">Customer Name</p>
-                <p className="font-bold text-slate-900">{booking.customerName}</p>
+                <p className="font-bold text-slate-900 break-words">{booking.customerName}</p>
               </div>
 
               <div>
@@ -404,7 +405,7 @@ export default function BookingDetail() {
           </div>
 
           {/* Booked Items & Return Flow Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 space-y-4">
             <div className="flex items-center justify-between pb-3 border-b border-slate-100">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
@@ -416,13 +417,13 @@ export default function BookingDetail() {
                 </div>
               </div>
 
-              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full">
+              <span className="text-xs font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full whitespace-nowrap">
                 {booking.items.length} {booking.items.length === 1 ? 'Vessel' : 'Vessels'}
               </span>
             </div>
 
-            {/* Items Return Table */}
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
+            {/* Desktop Items Return Table */}
+            <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="bg-slate-50 text-[11px] font-bold uppercase tracking-wider text-slate-500 border-b border-slate-200">
@@ -486,6 +487,82 @@ export default function BookingDetail() {
               </table>
             </div>
 
+            {/* Mobile Touch Cards for Vessel Return Reconciliation */}
+            <div className="md:hidden space-y-3">
+              {booking.items.map((item, i) => {
+                const ret = returnedItems.find(
+                  (r) => r.itemId === (item.itemId?._id || item.itemId)
+                );
+                const retQty = ret?.returnedQuantity || 0;
+                const missing = Math.max(0, item.quantity - retQty);
+
+                const updateQty = (val) => {
+                  const clamped = Math.min(item.quantity, Math.max(0, val));
+                  setReturnedItems((prev) =>
+                    prev.map((r) =>
+                      r.itemId === (item.itemId?._id || item.itemId)
+                        ? { ...r, returnedQuantity: clamped }
+                        : r
+                    )
+                  );
+                };
+
+                return (
+                  <div
+                    key={i}
+                    className="p-3.5 rounded-2xl border border-slate-200 bg-slate-50/50 space-y-3"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5">
+                        <p className="font-bold text-slate-900 text-sm">{item.itemName}</p>
+                        <p className="text-[11px] text-slate-500">
+                          Booked: <span className="font-bold text-slate-700">{item.quantity}</span> units
+                        </p>
+                      </div>
+
+                      {missing > 0 ? (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-800 border border-amber-200 shrink-0">
+                          -{missing} Missing
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-800 border border-emerald-200 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" /> Returned
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between pt-1 border-t border-slate-200/60">
+                      <span className="text-xs font-semibold text-slate-600">Returned Quantity:</span>
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => updateQty(retQty - 1)}
+                          className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center active:bg-slate-100 shadow-sm"
+                        >
+                          -
+                        </button>
+                        <input
+                          type="number"
+                          min={0}
+                          max={item.quantity}
+                          value={retQty}
+                          onChange={(e) => updateQty(parseInt(e.target.value) || 0)}
+                          className="w-14 h-8 border border-slate-200 rounded-lg text-center font-bold text-xs text-slate-800 bg-white focus:outline-none focus:ring-1 focus:ring-amber-500"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => updateQty(retQty + 1)}
+                          className="w-8 h-8 rounded-lg bg-white border border-slate-200 text-slate-700 font-bold text-sm flex items-center justify-center active:bg-slate-100 shadow-sm"
+                        >
+                          +
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             <div className="pt-2">
               <button
                 onClick={handleReturnUpdate}
@@ -504,7 +581,7 @@ export default function BookingDetail() {
 
           {/* Shortage Alert (if any) */}
           {booking.shortageItems?.length > 0 && (
-            <div className="bg-amber-50 border border-amber-200/90 rounded-3xl p-5 space-y-2">
+            <div className="bg-amber-50 border border-amber-200/90 rounded-2xl sm:rounded-3xl p-4 sm:p-5 space-y-2">
               <div className="flex items-center gap-2 text-amber-800 font-bold text-xs uppercase tracking-wider">
                 <AlertTriangle className="w-4 h-4 text-amber-600" />
                 <span>External Vendor Sourcing Required</span>
@@ -521,7 +598,7 @@ export default function BookingDetail() {
 
           {/* Notes Card */}
           {booking.notes && (
-            <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-2">
+            <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 space-y-2">
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Special Notes</p>
               <p className="text-xs text-slate-700 leading-relaxed">{booking.notes}</p>
             </div>
@@ -529,12 +606,12 @@ export default function BookingDetail() {
         </div>
 
         {/* RIGHT COLUMN: FINANCIALS & STATUS FLOW (5 COLS) */}
-        <div className="lg:col-span-5 space-y-6">
+        <div className="lg:col-span-5 space-y-4 sm:space-y-6">
           {/* Financial Summary */}
           <FinancialPanel booking={booking} onUpdate={loadData} />
 
           {/* Status Workflow Card */}
-          <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6 space-y-4">
+          <div className="bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-sm p-4 sm:p-6 space-y-4">
             <div className="flex items-center gap-2.5 pb-3 border-b border-slate-100">
               <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
                 <Clock className="w-4 h-4" />

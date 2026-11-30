@@ -82,17 +82,17 @@ export default function PrintReceipt() {
       </div>
 
       {/* ── PRINT INVOICE CARD ── */}
-      <div className="print-card bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden space-y-6">
+      <div className="print-card bg-white rounded-2xl sm:rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden space-y-6">
         {/* Header Banner */}
-        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-6 sm:p-8 flex items-center justify-between gap-4 border-b border-amber-500/30">
-          <div className="flex items-center gap-4">
+        <div className="bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-4 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-amber-500/30">
+          <div className="flex items-center gap-3 sm:gap-4">
             <img
               src="/logo.png"
               alt="Shop Logo"
-              className="w-16 h-16 object-contain rounded-2xl drop-shadow-md bg-white/5 p-1 border border-white/10"
+              className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-2xl drop-shadow-md bg-white/5 p-1 border border-white/10 shrink-0"
             />
             <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
                 {shop.name}
               </h1>
               {shop.address && (
@@ -111,7 +111,7 @@ export default function PrintReceipt() {
           </div>
         </div>
 
-        <div className="p-6 sm:p-8 space-y-6">
+        <div className="p-4 sm:p-8 space-y-6">
           {/* Order Metadata Row */}
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-6 border-b border-slate-200">
             <div>
@@ -248,13 +248,13 @@ export default function PrintReceipt() {
           </div>
 
           {/* Signatures */}
-          <div className="grid grid-cols-2 gap-8 pt-10 pb-4 text-xs text-slate-500 border-t border-slate-200">
+          <div className="grid grid-cols-2 gap-4 sm:gap-8 pt-8 sm:pt-10 pb-4 text-xs text-slate-500 border-t border-slate-200">
             <div>
-              <div className="border-b border-dashed border-slate-400 w-44 mb-2" />
+              <div className="border-b border-dashed border-slate-400 w-full max-w-[176px] mb-2" />
               <p className="font-bold text-slate-700">Customer Signature</p>
             </div>
             <div className="text-right">
-              <div className="border-b border-dashed border-slate-400 w-44 ml-auto mb-2" />
+              <div className="border-b border-dashed border-slate-400 w-full max-w-[176px] ml-auto mb-2" />
               <p className="font-bold text-slate-700">Authorized Signatory / Seal</p>
             </div>
           </div>
