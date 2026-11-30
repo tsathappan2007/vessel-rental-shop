@@ -91,6 +91,26 @@ const bookingSchema = new mongoose.Schema(
         shortageQty: Number,
       },
     ],
+    advancePaymentStatus: {
+      type: String,
+      enum: ['None', 'Pending Verification', 'Verified', 'Rejected'],
+      default: 'None',
+    },
+    submittedAdvanceAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    upiTransactionRef: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+    paymentMode: {
+      type: String,
+      enum: ['Cash', 'UPI', 'None'],
+      default: 'None',
+    },
   },
   { timestamps: true }
 );
@@ -139,5 +159,6 @@ bookingSchema.index({ returnDate: 1 });
 bookingSchema.index({ eventDate: 1, returnDate: 1 });
 bookingSchema.index({ status: 1 });
 bookingSchema.index({ bookingNumber: 1 });
+bookingSchema.index({ phone: 1 });
 
 module.exports = mongoose.model('Booking', bookingSchema);

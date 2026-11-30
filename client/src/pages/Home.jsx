@@ -1,5 +1,5 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import {
   Sparkles,
@@ -109,7 +109,9 @@ const OCCASIONS = [
 
 export default function Home() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [currentSlide, setCurrentSlide] = useState(0);
+  const [trackPhone, setTrackPhone] = useState('');
   const [inventory, setInventory] = useState([]);
   const [shop, setShop] = useState({
     name: 'Amman Vessels Rental Shop',
@@ -119,6 +121,14 @@ export default function Home() {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const timerRef = useRef(null);
+
+  const handleQuickTrack = (e) => {
+    e.preventDefault();
+    const clean = trackPhone.replace(/[^0-9]/g, '');
+    if (clean) {
+      navigate(`/track?phone=${clean}`);
+    }
+  };
 
   // Auto-advance hero slides
   useEffect(() => {
@@ -214,7 +224,7 @@ export default function Home() {
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row items-center gap-3.5 pt-2">
               <Link
-                to="/bookings/new"
+                to="/book"
                 className="w-full sm:w-auto px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-amber-600 hover:from-amber-500 hover:to-amber-700 text-slate-950 font-black text-base shadow-xl shadow-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-2"
               >
                 <span>Reserve Vessels for Event / முன்பதிவு</span>
@@ -235,6 +245,32 @@ export default function Home() {
                 <Phone className="w-4 h-4" />
                 <span>Call Store</span>
               </a>
+            </div>
+
+            {/* Quick Mobile Tracking Bar on Hero */}
+            <div className="pt-2 max-w-xl">
+              <form
+                onSubmit={handleQuickTrack}
+                className="flex items-center gap-2 bg-slate-900/90 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl border border-white/20 shadow-2xl"
+              >
+                <div className="flex items-center gap-2 pl-3 flex-1 min-w-0">
+                  <Phone className="w-4 h-4 text-amber-400 flex-shrink-0" />
+                  <input
+                    type="tel"
+                    value={trackPhone}
+                    onChange={(e) => setTrackPhone(e.target.value)}
+                    placeholder="Track booking by mobile number..."
+                    className="bg-transparent text-white text-xs sm:text-sm placeholder-slate-400 focus:outline-none w-full font-medium"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  className="px-4 sm:px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all active:scale-95 flex items-center gap-1.5 flex-shrink-0"
+                >
+                  <Search className="w-3.5 h-3.5" />
+                  <span>Track Status</span>
+                </button>
+              </form>
             </div>
           </div>
         </div>
@@ -384,7 +420,7 @@ export default function Home() {
           </div>
 
           <Link
-            to="/bookings/new"
+            to="/book"
             className="self-start sm:self-auto px-6 py-3 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-bold shadow-sm transition-all flex items-center gap-2"
           >
             <span>+ Book for Your Event</span>
@@ -423,7 +459,7 @@ export default function Home() {
 
                 <div className="pt-3 border-t border-slate-100">
                   <Link
-                    to="/bookings/new"
+                    to="/book"
                     className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-800 text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm"
                   >
                     <span>Reserve Event Set</span>
@@ -501,7 +537,7 @@ export default function Home() {
 
                 <div className="pt-4 mt-4 border-t border-slate-100">
                   <Link
-                    to="/bookings/new"
+                    to={`/book?item=${item._id}`}
                     className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-md shadow-amber-500/20"
                   >
                     <span>Select for Booking / முன்பதிவு</span>
@@ -602,7 +638,7 @@ export default function Home() {
             </a>
 
             <Link
-              to="/bookings/new"
+              to="/book"
               className="px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-950 font-black text-sm shadow-xl active:scale-95 transition-all text-center flex items-center justify-center gap-2"
             >
               <span>Book Online ➔</span>
@@ -639,7 +675,10 @@ export default function Home() {
                   <Link to="/" className="hover:text-amber-600 transition-colors">Home / முகப்பு</Link>
                 </li>
                 <li>
-                  <Link to="/bookings/new" className="hover:text-amber-600 transition-colors">Reserve Vessels / முன்பதிவு</Link>
+                  <Link to="/book" className="hover:text-amber-600 transition-colors">Reserve Vessels / முன்பதிவு</Link>
+                </li>
+                <li>
+                  <Link to="/track" className="hover:text-amber-600 transition-colors">Track Booking / நிலை அறிதல்</Link>
                 </li>
                 <li>
                   <a href="#catalogue" className="hover:text-amber-600 transition-colors">Vessel Catalogue</a>

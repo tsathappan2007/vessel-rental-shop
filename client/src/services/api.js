@@ -27,9 +27,11 @@ export const checkStockForDate = (date, returnDate) => API.get('/inventory/check
 // Bookings
 export const getBookings = (params) => API.get('/bookings', { params });
 export const getBookingById = (id) => API.get(`/bookings/${id}`);
+export const trackBookings = (phone) => API.get(`/bookings/track/${encodeURIComponent(phone)}`);
 export const checkAvailability = (data) => API.post('/bookings/check-availability', data);
 export const createBooking = (data) => API.post('/bookings', data);
 export const updateBooking = (id, data) => API.put(`/bookings/${id}`, data);
+export const verifyAdvancePayment = (id, data) => API.put(`/bookings/${id}/verify-advance`, data);
 export const deleteBooking = (id) => API.delete(`/bookings/${id}`);
 export const updateReturn = (id, data) => API.put(`/bookings/${id}/return`, data);
 

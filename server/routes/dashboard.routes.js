@@ -13,6 +13,7 @@ router.get('/shop-info', (req, res) => {
       name:    process.env.SHOP_NAME    || 'Vessel Rental Shop',
       phone:   process.env.SHOP_PHONE   || '',
       address: process.env.SHOP_ADDRESS || '',
+      upiId:   process.env.SHOP_UPI_ID  || '9443401815@upi',
     },
   });
 });

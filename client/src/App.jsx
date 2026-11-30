@@ -14,13 +14,16 @@ import {
   Sparkles,
   Menu,
   X,
-  ChefHat
+  ChefHat,
+  Search
 } from 'lucide-react';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
 import Inventory from './pages/Inventory';
 import Bookings from './pages/Bookings';
 import NewBooking from './pages/NewBooking';
+import CustomerBooking from './pages/CustomerBooking';
+import TrackBooking from './pages/TrackBooking';
 import BookingDetail from './pages/BookingDetail';
 import PrintReceipt from './pages/PrintReceipt';
 import Login from './pages/Login';
@@ -37,8 +40,9 @@ const NAV_LINKS = (t, isAdmin) => {
     ];
   }
   return [
-    { to: '/', label: 'Home', icon: HomeIcon, end: true },
-    { to: '/bookings/new', label: t('nav_new_booking'), icon: PlusCircle, end: false, highlight: true },
+    { to: '/', label: 'Home / முகப்பு', icon: HomeIcon, end: true },
+    { to: '/book', label: 'Book Vessels / முன்பதிவு', icon: PlusCircle, end: false, highlight: true },
+    { to: '/track', label: 'Track Booking / நிலை', icon: Search, end: false },
   ];
 };
 
@@ -272,8 +276,10 @@ function AppRoutes() {
       {/* Root: Shows Dashboard directly when logged in as admin; Shows Landing Page for public visitors */}
       <Route path="/" element={isAdmin ? <Dashboard /> : <Home />} />
 
-      {/* Public booking route */}
-      <Route path="/bookings/new" element={<NewBooking />} />
+      {/* Public customer booking & tracking routes */}
+      <Route path="/book" element={<CustomerBooking />} />
+      <Route path="/track" element={<TrackBooking />} />
+      <Route path="/bookings/new" element={isAdmin ? <NewBooking /> : <CustomerBooking />} />
 
       {/* Admin Login: Accessible only if not logged in */}
       <Route path="/login" element={!isAdmin ? <Login /> : <Navigate to="/" replace />} />

@@ -335,9 +335,20 @@ export default function Bookings() {
                         year: 'numeric',
                       })}
                     </span>
-                    <span className="font-black text-slate-900 text-sm">
-                      ₹{b.totalAmount?.toLocaleString('en-IN') || 0}
-                    </span>
+                    <div className="text-right">
+                      <span className="font-black text-slate-900 text-sm block">
+                        ₹{b.totalAmount?.toLocaleString('en-IN') || 0}
+                      </span>
+                      {b.advancePaymentStatus === 'Pending Verification' ? (
+                        <span className="text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded border border-amber-300">
+                          UPI Adv: ₹{b.submittedAdvanceAmount} ⏳
+                        </span>
+                      ) : b.advanceAmount > 0 ? (
+                        <span className="text-[10px] text-emerald-600 font-bold">
+                          Adv: ₹{b.advanceAmount.toLocaleString('en-IN')}
+                        </span>
+                      ) : null}
+                    </div>
                   </div>
 
                   <div className="flex gap-2 pt-1 border-t border-slate-50">
@@ -439,11 +450,15 @@ export default function Bookings() {
                         <p className="font-extrabold text-slate-900">
                           ₹{b.totalAmount?.toLocaleString('en-IN') || 0}
                         </p>
-                        {b.advancePayment > 0 && (
+                        {b.advancePaymentStatus === 'Pending Verification' ? (
+                          <span className="inline-block text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded border border-amber-300 mt-0.5">
+                            UPI Adv: ₹{b.submittedAdvanceAmount} ⏳
+                          </span>
+                        ) : b.advanceAmount > 0 ? (
                           <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
-                            Adv: ₹{b.advancePayment.toLocaleString('en-IN')}
+                            Adv: ₹{b.advanceAmount.toLocaleString('en-IN')}
                           </p>
-                        )}
+                        ) : null}
                       </td>
 
                       {/* Status */}

@@ -28,6 +28,7 @@ import {
   updateReturn,
   deleteBooking,
   downloadPDF,
+  verifyAdvancePayment,
 } from '../services/api';
 
 const STATUS_CONFIG = {
@@ -54,6 +55,109 @@ const STATUS_CONFIG = {
 };
 
 const STATUS_OPTIONS = ['Booked', 'Issued', 'Partially Returned', 'Returned'];
+
+function UPIAdvanceVerificationCard({ booking, onUpdate }) {
+  const [verifying, setVerifying] = useState(false);
+  const [editAmount, setEditAmount] = useState(booking.submittedAdvanceAmount || 0);
+
+  useEffect(() => {
+    setEditAmount(booking.submittedAdvanceAmount || 0);
+  }, [booking.submittedAdvanceAmount]);
+
+  const handleAction = async (action) => {
+    setVerifying(true);
+    try {
+      await verifyAdvancePayment(booking._id, {
+        action,
+        verifiedAmount: Number(editAmount),
+      });
+      toast.success(action === 'approve' ? 'UPI Advance approved and credited!' : 'UPI Advance rejected');
+      onUpdate();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update advance payment');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  if (booking.advancePaymentStatus === 'Pending Verification') {
+    return (
+      <div className="bg-amber-50 rounded-2xl sm:rounded-3xl border-2 border-amber-300 p-4 sm:p-6 space-y-4 shadow-sm">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-amber-200">
+          <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black">
+            ₹
+          </div>
+          <div>
+            <h3 className="font-black text-amber-950 text-sm">UPI Advance Awaiting Approval</h3>
+            <p className="text-[11px] text-amber-800">Customer submitted online UPI payment</p>
+          </div>
+        </div>
+
+        <div className="space-y-2 text-xs">
+          <div className="flex justify-between items-center py-1 border-b border-amber-200/60">
+            <span className="text-amber-800 font-semibold">Submitted UTR / Ref:</span>
+            <span className="font-mono font-black text-slate-900 bg-white px-2 py-0.5 rounded border border-amber-200">
+              {booking.upiTransactionRef || 'N/A'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between py-1">
+            <span className="text-amber-800 font-semibold">Verified Amount (₹):</span>
+            <div className="relative w-28">
+              <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">₹</span>
+              <input
+                type="number"
+                min="0"
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                className="w-full border border-amber-300 rounded-lg pl-6 pr-2 py-1 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => handleAction('approve')}
+            disabled={verifying}
+            className="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1 active:scale-95"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{verifying ? 'Updating...' : 'Approve & Credit'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleAction('reject')}
+            disabled={verifying}
+            className="py-2.5 px-3 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95"
+          >
+            <span>Reject</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (booking.advancePaymentStatus === 'Verified' && booking.paymentMode === 'UPI') {
+    return (
+      <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-3.5 sm:p-4 text-xs space-y-1">
+        <div className="flex items-center gap-2 font-bold text-emerald-900">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span>UPI Advance Verified (₹{booking.advanceAmount})</span>
+        </div>
+        {booking.upiTransactionRef && (
+          <p className="text-[11px] text-emerald-700">
+            UTR: <span className="font-mono font-semibold">{booking.upiTransactionRef}</span>
+          </p>
+        )}
+      </div>
+    );
+  }
+
+  return null;
+}
 
 function FinancialPanel({ booking, onUpdate }) {
   const { t } = useTranslation();
@@ -607,6 +711,9 @@ export default function BookingDetail() {
 
         {/* RIGHT COLUMN: FINANCIALS & STATUS FLOW (5 COLS) */}
         <div className="lg:col-span-5 space-y-4 sm:space-y-6">
+          {/* UPI Advance Verification Card */}
+          <UPIAdvanceVerificationCard booking={booking} onUpdate={loadData} />
+
           {/* Financial Summary */}
           <FinancialPanel booking={booking} onUpdate={loadData} />
 

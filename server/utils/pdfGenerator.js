@@ -339,7 +339,13 @@ const generatePDF = (booking) => {
       };
 
       printFinRow('Total Rental Tariff:', totalAmount);
-      printFinRow('Advance Deposit Paid:', advanceAmount, '#047857');
+      if (advanceAmount > 0) {
+        printFinRow('Advance Deposit Paid:', advanceAmount, '#047857');
+      } else if (booking.advancePaymentStatus === 'Pending Verification' && booking.submittedAdvanceAmount > 0) {
+        printFinRow('UPI Advance (Pending):', booking.submittedAdvanceAmount, '#d97706');
+      } else {
+        printFinRow('Advance Deposit Paid:', 0, '#64748b');
+      }
       if (receivedAmount > 0) {
         printFinRow('Post-Return Collection:', receivedAmount, '#1d4ed8');
       }

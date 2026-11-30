@@ -170,6 +170,10 @@ exports.createBooking = async (req, res) => {
       advanceAmount,
       receivedAmount,
       notes,
+      submittedAdvanceAmount,
+      upiTransactionRef,
+      paymentMode,
+      advancePaymentStatus,
     } = req.body;
 
     if (!customerName || !phone || !eventDate || !items || !items.length) {
@@ -206,9 +210,37 @@ exports.createBooking = async (req, res) => {
       });
     }
 
-    // Validate financial bounds
-    const advance = Math.max(0, Number(advanceAmount || 0));
-    if (advance > serverTotalAmount && serverTotalAmount > 0) {
+    // Determine advance payment fields based on submission
+    const rawAdvance = Math.max(0, Number(advanceAmount || 0));
+    const rawSubmitted = Math.max(0, Number(submittedAdvanceAmount || advanceAmount || 0));
+    const isUPI = paymentMode === 'UPI' || Boolean(upiTransactionRef && upiTransactionRef.trim());
+
+    let finalAdvance = 0;
+    let finalSubmittedAdvance = 0;
+    let finalStatus = 'None';
+    let finalMode = paymentMode || 'None';
+
+    // If an authenticated admin creates it with verified status, credit immediately
+    if (req.user || advancePaymentStatus === 'Verified') {
+      finalAdvance = rawAdvance;
+      finalSubmittedAdvance = rawSubmitted || rawAdvance;
+      finalStatus = finalAdvance > 0 ? 'Verified' : 'None';
+      finalMode = paymentMode || (finalAdvance > 0 ? 'Cash' : 'None');
+    } else if (isUPI && rawSubmitted > 0) {
+      // Customer self-booking via UPI: Keep advance 0 until admin verifies UTR
+      finalAdvance = 0;
+      finalSubmittedAdvance = rawSubmitted;
+      finalStatus = 'Pending Verification';
+      finalMode = 'UPI';
+    } else {
+      // Cash or pay at store
+      finalAdvance = 0;
+      finalSubmittedAdvance = 0;
+      finalStatus = 'None';
+      finalMode = paymentMode === 'Cash' ? 'Cash' : 'None';
+    }
+
+    if (finalSubmittedAdvance > serverTotalAmount && serverTotalAmount > 0) {
       return res.status(400).json({ success: false, message: 'Advance amount cannot be greater than total amount' });
     }
 
@@ -236,7 +268,11 @@ exports.createBooking = async (req, res) => {
       returnDate: returnDate || null,
       eventType: eventType || 'General',
       items: enrichedItems,
-      advanceAmount: advance,
+      advanceAmount: finalAdvance,
+      submittedAdvanceAmount: finalSubmittedAdvance,
+      advancePaymentStatus: finalStatus,
+      upiTransactionRef: (upiTransactionRef || '').trim(),
+      paymentMode: finalMode,
       totalAmount: serverTotalAmount,
       receivedAmount: Math.max(0, Number(receivedAmount || 0)),
       notes: notes || '',
@@ -361,6 +397,83 @@ exports.updateReturn = async (req, res) => {
 
     await booking.save();
     res.json({ success: true, data: booking });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// GET track bookings by phone (Public)
+exports.trackBookingsByPhone = async (req, res) => {
+  try {
+    const rawPhone = req.params.phone || '';
+    const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
+    if (!cleanPhone || cleanPhone.length < 5) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid phone number with at least 5 digits' });
+    }
+
+    const safeSearch = escapeRegex(cleanPhone);
+    const bookings = await Booking.find({ phone: { $regex: safeSearch } })
+      .populate('items.itemId', 'name category')
+      .sort({ createdAt: -1 });
+
+    // Sanitize: strictly strip internal shortage vendor info and admin private notes
+    const sanitized = bookings.map((b) => ({
+      _id: b._id,
+      bookingNumber: b.bookingNumber,
+      customerName: b.customerName,
+      phone: b.phone,
+      eventDate: b.eventDate,
+      returnDate: b.returnDate,
+      eventType: b.eventType,
+      status: b.status,
+      items: b.items.map((it) => ({
+        itemId: it.itemId?._id || it.itemId,
+        itemName: it.itemName || it.itemId?.name || 'Vessel Item',
+        quantity: it.quantity,
+        returnedQuantity: it.returnedQuantity || 0,
+        pricePerUnit: it.pricePerUnit || 0,
+        totalPrice: it.totalPrice || 0,
+      })),
+      totalAmount: b.totalAmount,
+      advanceAmount: b.advanceAmount,
+      receivedAmount: b.receivedAmount,
+      submittedAdvanceAmount: b.submittedAdvanceAmount || 0,
+      advancePaymentStatus: b.advancePaymentStatus || 'None',
+      upiTransactionRef: b.upiTransactionRef || '',
+      paymentMode: b.paymentMode || 'None',
+      createdAt: b.createdAt,
+    }));
+
+    res.json({ success: true, count: sanitized.length, data: sanitized });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT verify advance payment (Admin protected)
+exports.verifyAdvancePayment = async (req, res) => {
+  try {
+    const { action, verifiedAmount } = req.body;
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    if (action === 'approve') {
+      const amountToCredit = verifiedAmount !== undefined
+        ? Math.max(0, Number(verifiedAmount))
+        : (booking.submittedAdvanceAmount || 0);
+
+      booking.advanceAmount = amountToCredit;
+      booking.advancePaymentStatus = 'Verified';
+      booking.paymentMode = 'UPI';
+    } else if (action === 'reject') {
+      booking.advancePaymentStatus = 'Rejected';
+      booking.advanceAmount = 0;
+    } else {
+      return res.status(400).json({ success: false, message: 'Invalid action. Must be approve or reject' });
+    }
+
+    await booking.save();
+    res.json({ success: true, message: `Advance payment ${action}d successfully`, data: booking });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
