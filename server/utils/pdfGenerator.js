@@ -79,12 +79,23 @@ const generatePDF = (booking) => {
       txt(shopName, textLeft, 18);
 
       doc.fontSize(8.5);
-      font(false);
-      doc.fillColor('#cbd5e1');
-      if (shopAddress) txt('📍 ' + shopAddress, textLeft, 40);
+      if (shopAddress) {
+        doc.fillColor('#94a3b8');
+        font(true);
+        txt('Address: ', textLeft, 40);
+        doc.fillColor('#cbd5e1');
+        font(false);
+        txt(shopAddress, textLeft + 42, 40);
+      }
 
-      doc.fillColor('#fbbf24');
-      if (shopPhone) txt('📞 ' + shopPhone, textLeft, 54);
+      if (shopPhone) {
+        doc.fillColor('#d97706');
+        font(true);
+        txt('Phone: ', textLeft, 54);
+        doc.fillColor('#fbbf24');
+        font(false);
+        txt(shopPhone, textLeft + 35, 54);
+      }
 
       // "RENTAL SLIP" Badge on Top Right
       const BADGE_W = 88;
