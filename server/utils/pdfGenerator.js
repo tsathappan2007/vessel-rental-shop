@@ -2,6 +2,7 @@ const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
+const { calculateRentalDays } = require('./rentalDuration');
 
 const FONT_PATH  = path.join(__dirname, '../fonts/NotoSansTamil-Regular.ttf');
 const LOGO_PATH  = path.join(__dirname, '../assets/logo.png');
@@ -179,14 +180,19 @@ const generatePDFBuffer = (booking) => {
         y + 19,
         { width: 120 }
       );
+      const rentalDays = Math.max(
+        1,
+        Number(booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate))
+      );
+      const returnDateStr = booking.returnDate
+        ? new Date(booking.returnDate).toLocaleDateString('en-IN', {
+            day: 'numeric',
+            month: 'short',
+            year: 'numeric',
+          })
+        : 'Not specified';
       txt(
-        booking.returnDate
-          ? new Date(booking.returnDate).toLocaleDateString('en-IN', {
-              day: 'numeric',
-              month: 'short',
-              year: 'numeric',
-            })
-          : 'Not specified',
+        rentalDays > 1 && booking.returnDate ? `${returnDateStr} (${rentalDays} Days)` : returnDateStr,
         col4,
         y + 19,
         { width: 120 }
@@ -287,13 +293,18 @@ const generatePDFBuffer = (booking) => {
       y += 8;
 
       // ── 5. FINANCIAL SETTLEMENT & RENTAL TERMS ────────────────────
-      const totalAmount    = Number(booking.totalAmount    || grandTotal || 0);
+      const dailyTotal     = grandTotal;
+      const totalAmount    = Number(booking.totalAmount    || dailyTotal * rentalDays || 0);
       const advanceAmount  = Number(booking.advanceAmount  || 0);
       const receivedAmount = Number(booking.receivedAmount || 0);
       const balance        = totalAmount - advanceAmount - receivedAmount;
 
-      const CARD_W = 215;
-      const CARD_H = receivedAmount > 0 ? 84 : 72;
+      const finRowCount =
+        2 +
+        (rentalDays > 1 && dailyTotal > 0 ? 1 : 0) +
+        (receivedAmount > 0 ? 1 : 0);
+      const CARD_W = 225;
+      const CARD_H = finRowCount * 14 + 32;
 
       // Check if room is available on current page
       if (y + CARD_H + 60 > FOOTER_Y) {
@@ -336,27 +347,30 @@ const generatePDFBuffer = (booking) => {
       doc.roundedRect(cardX, cardY, CARD_W, CARD_H, 8).strokeColor('#e2e8f0').lineWidth(0.8).stroke();
 
       let fy = cardY + 7;
-      const printFinRow = (label, val, valColor = '#0f172a', boldVal = true) => {
+      const printFinRow = (label, valStr, valColor = '#0f172a', boldVal = true) => {
         doc.fillColor('#475569').fontSize(8);
         font(false);
-        txt(label, cardX + 10, fy, { width: 110 });
+        txt(label, cardX + 10, fy, { width: 118 });
 
         doc.fillColor(valColor).fontSize(8.5);
         font(boldVal);
-        txt(`Rs. ${val.toLocaleString('en-IN')}`, cardX + 115, fy, { width: 90, align: 'right' });
+        txt(valStr, cardX + 120, fy, { width: 95, align: 'right' });
         fy += 14;
       };
 
-      printFinRow('Total Rental Tariff:', totalAmount);
+      if (rentalDays > 1 && dailyTotal > 0) {
+        printFinRow(`Per-Day × ${rentalDays} Days:`, `Rs. ${dailyTotal.toLocaleString('en-IN')} × ${rentalDays}`, '#64748b', false);
+      }
+      printFinRow('Total Rental Tariff:', `Rs. ${totalAmount.toLocaleString('en-IN')}`);
       if (advanceAmount > 0) {
-        printFinRow('Advance Deposit Paid:', advanceAmount, '#047857');
+        printFinRow('Advance Deposit Paid:', `Rs. ${advanceAmount.toLocaleString('en-IN')}`, '#047857');
       } else if (booking.advancePaymentStatus === 'Pending Verification' && booking.submittedAdvanceAmount > 0) {
-        printFinRow('UPI Advance (Pending):', booking.submittedAdvanceAmount, '#d97706');
+        printFinRow('UPI Advance (Pending):', `Rs. ${Number(booking.submittedAdvanceAmount).toLocaleString('en-IN')}`, '#d97706');
       } else {
-        printFinRow('Advance Deposit Paid:', 0, '#64748b');
+        printFinRow('Advance Deposit Paid:', 'Rs. 0', '#64748b');
       }
       if (receivedAmount > 0) {
-        printFinRow('Post-Return Collection:', receivedAmount, '#1d4ed8');
+        printFinRow('Post-Return Collection:', `Rs. ${receivedAmount.toLocaleString('en-IN')}`, '#1d4ed8');
       }
 
       doc.moveTo(cardX + 8, fy).lineTo(cardX + CARD_W - 8, fy).strokeColor('#cbd5e1').lineWidth(0.6).stroke();

@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { Printer, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { getBookingById, getShopInfo } from '../services/api';
+import { calculateRentalDays } from '../utils/rentalDuration';
 
 export default function PrintReceipt() {
   const { id } = useParams();
@@ -35,6 +36,11 @@ export default function PrintReceipt() {
     );
   }
 
+  const rentalDays = Math.max(1, Number(booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate)));
+  const dailyTotal = (booking.items || []).reduce((sum, it) => {
+    const rate = it.itemId?.pricePerUnit || it.pricePerUnit || 0;
+    return sum + rate * (it.quantity || 0);
+  }, 0);
   const total = Number(booking.totalAmount || 0);
   const advance = Number(booking.advanceAmount || 0);
   const received = Number(booking.receivedAmount || 0);
@@ -181,6 +187,11 @@ export default function PrintReceipt() {
                       year: 'numeric',
                     })
                   : '—'}
+                {rentalDays > 1 && (
+                  <span className="ml-1.5 text-[11px] font-bold text-amber-700">
+                    ({rentalDays} Days)
+                  </span>
+                )}
               </p>
             </div>
 
@@ -249,6 +260,14 @@ export default function PrintReceipt() {
             </div>
 
             <div className="w-72 space-y-2 text-xs bg-slate-50 p-3.5 rounded-2xl border border-slate-200 shrink-0">
+              {rentalDays > 1 && dailyTotal > 0 && (
+                <div className="flex justify-between text-slate-500">
+                  <span className="font-medium">Per-Day × {rentalDays} Days:</span>
+                  <span className="font-semibold text-slate-700">
+                    ₹{dailyTotal.toLocaleString('en-IN')} × {rentalDays}
+                  </span>
+                </div>
+              )}
               <div className="flex justify-between text-slate-600">
                 <span className="font-medium">Total Rental Tariff:</span>
                 <span className="font-bold text-slate-900">₹{total.toLocaleString('en-IN')}</span>

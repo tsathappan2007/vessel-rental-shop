@@ -31,8 +31,10 @@ import {
   deleteBooking,
   downloadPDF,
   verifyAdvancePayment,
+  verifyBalancePayment,
 } from '../services/api';
 import { useAuth } from '../context/AuthContext';
+import { calculateRentalDays } from '../utils/rentalDuration';
 
 const STATUS_CONFIG = {
   Booked: {
@@ -162,6 +164,131 @@ function UPIAdvanceVerificationCard({ booking, onUpdate }) {
   return null;
 }
 
+function UPIBalanceVerificationCard({ booking, onUpdate }) {
+  const [verifying, setVerifying] = useState(false);
+  const remainingBalance = Math.max(
+    0,
+    Number(booking.totalAmount || 0) - Number(booking.advanceAmount || 0) - Number(booking.receivedAmount || 0)
+  );
+  const [editAmount, setEditAmount] = useState(
+    Math.min(remainingBalance, Number(booking.submittedBalanceAmount || remainingBalance))
+  );
+
+  useEffect(() => {
+    setEditAmount(
+      Math.min(remainingBalance, Number(booking.submittedBalanceAmount || remainingBalance))
+    );
+  }, [booking.submittedBalanceAmount, remainingBalance]);
+
+  const handleAction = async (action) => {
+    setVerifying(true);
+    try {
+      await verifyBalancePayment(booking._id, {
+        action,
+        verifiedAmount: Number(editAmount),
+      });
+      toast.success(
+        action === 'approve'
+          ? 'UPI Balance payment approved and credited!'
+          : 'UPI Balance payment rejected'
+      );
+      onUpdate();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to update balance payment');
+    } finally {
+      setVerifying(false);
+    }
+  };
+
+  if (booking.balancePaymentStatus === 'Pending Verification') {
+    return (
+      <div className="bg-amber-50 rounded-2xl sm:rounded-3xl border-2 border-amber-300 p-4 sm:p-6 space-y-4 shadow-sm">
+        <div className="flex items-center gap-2.5 pb-2 border-b border-amber-200">
+          <div className="w-8 h-8 rounded-xl bg-amber-500 text-white flex items-center justify-center font-black">
+            ₹
+          </div>
+          <div>
+            <h3 className="font-black text-amber-950 text-sm">Balance UPI Awaiting Approval</h3>
+            <p className="text-[11px] text-amber-800">Customer submitted post-return balance UPI payment</p>
+          </div>
+        </div>
+
+        <div className="space-y-2 text-xs">
+          <div className="flex justify-between items-center py-1 border-b border-amber-200/60">
+            <span className="text-amber-800 font-semibold">Submitted UTR / Ref:</span>
+            <span className="font-mono font-black text-slate-900 bg-white px-2 py-0.5 rounded border border-amber-200">
+              {booking.balanceUpiTransactionRef || 'N/A'}
+            </span>
+          </div>
+
+          <div className="flex items-center justify-between py-1">
+            <span className="text-amber-800 font-semibold">Verified Amount (₹):</span>
+            <div className="relative w-28">
+              <span className="absolute left-2.5 top-1.5 text-slate-400 font-bold">₹</span>
+              <input
+                type="number"
+                min="1"
+                max={remainingBalance}
+                value={editAmount}
+                onChange={(e) => setEditAmount(e.target.value)}
+                className="w-full border border-amber-300 rounded-lg pl-6 pr-2 py-1 text-xs font-bold text-slate-900 bg-white focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => handleAction('approve')}
+            disabled={verifying}
+            className="py-2.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow-md transition-all flex items-center justify-center gap-1 active:scale-95"
+          >
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{verifying ? 'Updating...' : 'Approve & Credit'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleAction('reject')}
+            disabled={verifying}
+            className="py-2.5 px-3 bg-white hover:bg-rose-50 text-rose-700 border border-rose-300 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1 active:scale-95"
+          >
+            <span>Reject</span>
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (booking.balancePaymentStatus === 'Pay in Store' && remainingBalance > 0) {
+    return (
+      <div className="bg-blue-50 rounded-2xl border border-blue-200 p-3.5 sm:p-4 text-xs space-y-1">
+        <div className="flex items-center gap-2 font-bold text-blue-900">
+          <Clock className="w-4 h-4 text-blue-600 shrink-0" />
+          <span>Customer Selected: Pay in Store (₹{remainingBalance.toLocaleString('en-IN')})</span>
+        </div>
+        <p className="text-[11px] text-blue-700">
+          Update the collected amount in Financial Settlement once paid at the store counter.
+        </p>
+      </div>
+    );
+  }
+
+  if (booking.balancePaymentStatus === 'Verified' && booking.balanceUpiTransactionRef) {
+    return (
+      <div className="bg-emerald-50 rounded-2xl border border-emerald-200 p-3.5 sm:p-4 text-xs space-y-1">
+        <div className="flex items-center gap-2 font-bold text-emerald-900">
+          <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+          <span>Balance UPI Verified (UTR: {booking.balanceUpiTransactionRef})</span>
+        </div>
+      </div>
+    );
+  }
+
+  return null;
+}
+
 function FinancialPanel({ booking, onUpdate }) {
   const { t } = useTranslation();
   const [received, setReceived] = useState(Number(booking.receivedAmount || 0));
@@ -202,6 +329,14 @@ function FinancialPanel({ booking, onUpdate }) {
       </div>
 
       <div className="space-y-2.5 text-xs">
+        {Number(booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate)) > 1 && (
+          <div className="flex justify-between py-1.5 border-b border-slate-100 text-slate-500">
+            <span className="font-medium">Billing Duration</span>
+            <span className="font-bold text-amber-700">
+              {booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate)} Days (× daily rate)
+            </span>
+          </div>
+        )}
         <div className="flex justify-between py-1.5 border-b border-slate-100 text-slate-600">
           <span className="font-medium">Total Rental Amount</span>
           <span className="font-bold text-slate-900">₹{total.toLocaleString('en-IN')}</span>
@@ -498,6 +633,11 @@ export default function BookingDetail() {
                         year: 'numeric',
                       })
                     : 'Not specified'}
+                  {Number(booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate)) > 1 && booking.returnDate && (
+                    <span className="ml-1.5 text-[11px] font-bold text-amber-700">
+                      ({booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate)} Days)
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -743,6 +883,9 @@ export default function BookingDetail() {
         <div className="lg:col-span-5 space-y-4 sm:space-y-6">
           {/* UPI Advance Verification Card */}
           <UPIAdvanceVerificationCard booking={booking} onUpdate={loadData} />
+
+          {/* UPI Balance Verification Card */}
+          <UPIBalanceVerificationCard booking={booking} onUpdate={loadData} />
 
           {/* Financial Summary */}
           <FinancialPanel booking={booking} onUpdate={loadData} />

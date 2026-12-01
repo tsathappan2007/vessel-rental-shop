@@ -371,6 +371,15 @@ export default function Bookings() {
                           Adv: ₹{b.advanceAmount.toLocaleString('en-IN')}
                         </span>
                       ) : null}
+                      {b.balancePaymentStatus === 'Pending Verification' ? (
+                        <span className="block mt-0.5 text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded border border-amber-300">
+                          UPI Bal: ₹{b.submittedBalanceAmount} ⏳
+                        </span>
+                      ) : b.balancePaymentStatus === 'Pay in Store' ? (
+                        <span className="block mt-0.5 text-[10px] bg-blue-50 text-blue-800 font-bold px-1.5 py-0.5 rounded border border-blue-200">
+                          Pay in Store
+                        </span>
+                      ) : null}
                     </div>
                   </div>
 
@@ -488,6 +497,15 @@ export default function Bookings() {
                           <p className="text-[10px] text-emerald-600 font-bold mt-0.5">
                             Adv: ₹{b.advanceAmount.toLocaleString('en-IN')}
                           </p>
+                        ) : null}
+                        {b.balancePaymentStatus === 'Pending Verification' ? (
+                          <span className="inline-block text-[10px] bg-amber-100 text-amber-900 font-bold px-1.5 py-0.5 rounded border border-amber-300 mt-0.5 ml-1">
+                            UPI Bal: ₹{b.submittedBalanceAmount} ⏳
+                          </span>
+                        ) : b.balancePaymentStatus === 'Pay in Store' ? (
+                          <span className="inline-block text-[10px] bg-blue-50 text-blue-800 font-bold px-1.5 py-0.5 rounded border border-blue-200 mt-0.5 ml-1">
+                            Pay in Store
+                          </span>
                         ) : null}
                       </td>
 

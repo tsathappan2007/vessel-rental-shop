@@ -148,9 +148,14 @@ exports.getAdminAlerts = async (req, res) => {
   try {
     const [unseenCount, pendingUpiCount, latestUnseen] = await Promise.all([
       Booking.countDocuments({ isAdminSeen: false }),
-      Booking.countDocuments({ advancePaymentStatus: 'Pending Verification' }),
+      Booking.countDocuments({
+        $or: [
+          { advancePaymentStatus: 'Pending Verification' },
+          { balancePaymentStatus: 'Pending Verification' },
+        ],
+      }),
       Booking.find({ isAdminSeen: false })
-        .select('bookingNumber customerName phone eventDate totalAmount advancePaymentStatus submittedAdvanceAmount createdAt')
+        .select('bookingNumber customerName phone eventDate totalAmount advancePaymentStatus submittedAdvanceAmount balancePaymentStatus submittedBalanceAmount createdAt')
         .sort({ createdAt: -1 })
         .limit(5)
         .lean(),

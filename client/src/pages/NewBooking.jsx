@@ -23,6 +23,7 @@ import {
   ExternalLink
 } from 'lucide-react';
 import { getInventory, checkAvailability, createBooking } from '../services/api';
+import { calculateRentalDays } from '../utils/rentalDuration';
 
 const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Corporate', 'Other'];
 
@@ -64,7 +65,9 @@ export default function NewBooking() {
 
   const getPrice = (id) => inventory.find((i) => i._id === id)?.pricePerUnit || 0;
   const getRowTotal = (row) => (row.itemId ? getPrice(row.itemId) * Number(row.quantity || 0) : 0);
-  const grandTotal = itemRows.reduce((sum, r) => sum + getRowTotal(r), 0);
+  const dailyTotal = itemRows.reduce((sum, r) => sum + getRowTotal(r), 0);
+  const rentalDays = calculateRentalDays(form.eventDate, form.returnDate);
+  const grandTotal = dailyTotal * rentalDays;
   const advance = Number(form.advanceAmount || 0);
   const balance = grandTotal - advance;
 
@@ -104,8 +107,8 @@ export default function NewBooking() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate) {
-      toast.warning('Please complete all required customer fields including address');
+    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate || !form.returnDate) {
+      toast.warning('Please complete all required customer fields including address and return date');
       return;
     }
     if (form.address.trim().length > 300) {
@@ -334,16 +337,23 @@ export default function NewBooking() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  {t('return_date')} (Optional)
+                  {t('return_date')} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   type="date"
                   name="returnDate"
+                  required
                   value={form.returnDate}
                   onChange={setField}
                   min={form.eventDate}
                   className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
                 />
+                {form.eventDate && form.returnDate && form.returnDate >= form.eventDate && (
+                  <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                    Duration: {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
+                    {rentalDays > 1 ? ` (${rentalDays}× daily rate)` : ''}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -550,16 +560,26 @@ export default function NewBooking() {
             </div>
 
             {/* Grand Total Bar */}
-            <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between shadow-md">
+            <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-md">
               <div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estimated Total</p>
                 <p className="text-2xl font-black text-amber-400 mt-0.5">
                   ₹{grandTotal.toLocaleString('en-IN')}
                 </p>
+                {rentalDays > 1 && dailyTotal > 0 && (
+                  <p className="text-xs text-slate-300 mt-0.5">
+                    ₹{dailyTotal.toLocaleString('en-IN')}/day × {rentalDays} days
+                  </p>
+                )}
               </div>
-              <span className="text-xs px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-                {itemRows.filter((r) => r.itemId).length} Vessels Selected
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-bold">
+                  {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
+                </span>
+                <span className="text-xs px-3 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                  {itemRows.filter((r) => r.itemId).length} Vessels Selected
+                </span>
+              </div>
             </div>
 
             {/* Advance Input */}

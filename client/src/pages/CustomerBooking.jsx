@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { getInventory, createBooking, getShopInfo, getPublicEventSetById } from '../services/api';
 import LocalQrCode from '../components/LocalQrCode';
+import { calculateRentalDays } from '../utils/rentalDuration';
 
 const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Housewarming / Pooja', 'Corporate / Catering', 'Other'];
 
@@ -123,7 +124,9 @@ export default function CustomerBooking() {
 
   const getPrice = (id) => inventory.find((i) => i._id === id)?.pricePerUnit || 0;
   const getRowTotal = (row) => (row.itemId ? getPrice(row.itemId) * Number(row.quantity || 0) : 0);
-  const grandTotal = itemRows.reduce((sum, r) => sum + getRowTotal(r), 0);
+  const dailyTotal = itemRows.reduce((sum, r) => sum + getRowTotal(r), 0);
+  const rentalDays = calculateRentalDays(form.eventDate, form.returnDate);
+  const grandTotal = dailyTotal * rentalDays;
   const numericAdvance = paymentMode === 'UPI' ? Math.max(0, Number(advanceAmount) || 0) : 0;
   const estBalance = Math.max(0, grandTotal - numericAdvance);
 
@@ -134,8 +137,8 @@ export default function CustomerBooking() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate) {
-      toast.warning('Please fill in your name, mobile number, address, and event date');
+    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate || !form.returnDate) {
+      toast.warning('Please fill in your name, mobile number, address, event date, and return date');
       return;
     }
     if (form.address.trim().length > 300) {
@@ -152,13 +155,17 @@ export default function CustomerBooking() {
       toast.warning('Please enter a valid 10-digit mobile number');
       return;
     }
-    if (form.returnDate && form.returnDate < form.eventDate) {
+    if (form.returnDate < form.eventDate) {
       toast.warning('Return date cannot be earlier than event date');
       return;
     }
     const validItems = itemRows.filter((r) => r.itemId && Number(r.quantity) > 0);
     if (!validItems.length) {
       toast.warning('Please choose at least one vessel item for your booking');
+      return;
+    }
+    if (paymentMode === 'UPI' && numericAdvance > grandTotal && grandTotal > 0) {
+      toast.warning('Advance amount cannot exceed the total rental tariff');
       return;
     }
 
@@ -299,19 +306,26 @@ export default function CustomerBooking() {
 
             <div>
               <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                Return Date / ஒப்படைக்கும் தேதி (Optional)
+                Return Date / ஒப்படைக்கும் தேதி <span className="text-rose-500">*</span>
               </label>
               <div className="relative">
                 <Calendar className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
                 <input
                   type="date"
                   name="returnDate"
+                  required
                   value={form.returnDate}
                   onChange={setField}
                   min={form.eventDate}
                   className="w-full border border-slate-200 rounded-2xl pl-10 pr-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 font-medium text-slate-800"
                 />
               </div>
+              {form.eventDate && form.returnDate && form.returnDate >= form.eventDate && (
+                <span className="text-[11px] text-amber-700 font-semibold mt-1 block">
+                  ⏱ Billing duration: {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
+                  {rentalDays > 1 ? ` (${rentalDays}× daily rate applied)` : ''}
+                </span>
+              )}
             </div>
 
             <div>
@@ -505,16 +519,26 @@ export default function CustomerBooking() {
           </div>
 
           {/* Real-time Bill Estimate Box */}
-          <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex items-center justify-between shadow-md">
+          <div className="p-5 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
             <div>
               <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estimated Total Tariff</span>
               <p className="text-2xl sm:text-3xl font-black text-amber-400 mt-0.5">
                 ₹{grandTotal.toLocaleString('en-IN')}
               </p>
+              {rentalDays > 1 && dailyTotal > 0 && (
+                <p className="text-xs text-slate-300 mt-1">
+                  ₹{dailyTotal.toLocaleString('en-IN')} / day × {rentalDays} days
+                </p>
+              )}
             </div>
-            <span className="text-xs px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
-              {itemRows.filter((r) => r.itemId).length} Types Selected
-            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs px-3 py-1.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30 font-bold">
+                {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
+              </span>
+              <span className="text-xs px-3 py-1.5 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                {itemRows.filter((r) => r.itemId).length} Types Selected
+              </span>
+            </div>
           </div>
         </div>
 

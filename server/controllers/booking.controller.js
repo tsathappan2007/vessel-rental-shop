@@ -1,8 +1,9 @@
 const mongoose = require('mongoose');
 const Booking = require('../models/Booking.model');
 const Inventory = require('../models/Inventory.model');
-const { signReceiptToken } = require('../middleware/auth');
-const { sendNewBookingAlert } = require('../utils/telegramNotifier');
+const { signReceiptToken, verifyReceiptToken } = require('../middleware/auth');
+const { sendNewBookingAlert, sendBalancePaymentAlert } = require('../utils/telegramNotifier');
+const { toUtcDayNumber, calculateRentalDays } = require('../utils/rentalDuration');
 
 // Helper: Escape regex special characters to prevent ReDoS
 function escapeRegex(text) {
@@ -240,12 +241,13 @@ exports.createBooking = async (req, res) => {
       !phone.trim() ||
       !address.trim() ||
       !eventDate ||
+      !returnDate ||
       !Array.isArray(items) ||
       items.length === 0
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Customer name, phone, address, event date, and at least one item are required',
+        message: 'Customer name, phone, address, event date, return date, and at least one item are required',
       });
     }
 
@@ -291,12 +293,16 @@ exports.createBooking = async (req, res) => {
       }
     }
 
-    if (returnDate) {
-      const parsedReturnDate = new Date(returnDate);
-      if (isNaN(parsedReturnDate.getTime()) || parsedReturnDate < parsedEventDate) {
-        return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
-      }
+    const parsedReturnDate = new Date(returnDate);
+    if (isNaN(parsedReturnDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid return date' });
     }
+    const eventDayNum = toUtcDayNumber(parsedEventDate);
+    const returnDayNum = toUtcDayNumber(parsedReturnDate);
+    if (eventDayNum === null || returnDayNum === null || returnDayNum < eventDayNum) {
+      return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+    }
+    const rentalDays = calculateRentalDays(parsedEventDate, parsedReturnDate);
 
     // Validate all itemIds are valid ObjectIds and active inventory items
     const itemIds = items.map((i) => i.itemId);
@@ -308,8 +314,8 @@ exports.createBooking = async (req, res) => {
     const invMap = {};
     invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
-    // Server-side recalculate item totals and grand total to prevent client price tampering
-    let serverTotalAmount = 0;
+    // Server-side recalculate daily item totals and scale by billable rental days
+    let serverDailyTotal = 0;
     const enrichedItems = [];
     for (const item of items) {
       const inv = invMap[item.itemId];
@@ -325,7 +331,7 @@ exports.createBooking = async (req, res) => {
         });
       }
       const lineTotal = unitPrice * quantity;
-      serverTotalAmount += lineTotal;
+      serverDailyTotal += lineTotal;
 
       enrichedItems.push({
         itemId: item.itemId,
@@ -336,6 +342,7 @@ exports.createBooking = async (req, res) => {
         returnedQuantity: 0,
       });
     }
+    const serverTotalAmount = serverDailyTotal * rentalDays;
 
     // Strictly enforce financial controls: ONLY authenticated admin may set official advanceAmount, receivedAmount, or Verified status
     let finalAdvance = 0;
@@ -426,7 +433,8 @@ exports.createBooking = async (req, res) => {
       address: address.trim().slice(0, 300),
       gmapsLink: cleanGmapsLink,
       eventDate: parsedEventDate,
-      returnDate: returnDate ? new Date(returnDate) : null,
+      returnDate: parsedReturnDate,
+      rentalDays,
       eventType: safeEventType,
       items: enrichedItems,
       advanceAmount: finalAdvance,
@@ -472,8 +480,15 @@ exports.updateBooking = async (req, res) => {
     // Validate return date if updated
     const eventDate = req.body.eventDate || existingBooking.eventDate;
     const returnDate = req.body.returnDate !== undefined ? req.body.returnDate : existingBooking.returnDate;
-    if (returnDate && new Date(returnDate) < new Date(eventDate)) {
-      return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+    if (req.body.returnDate !== undefined && !req.body.returnDate) {
+      return res.status(400).json({ success: false, message: 'Return date cannot be empty' });
+    }
+    if (returnDate) {
+      const evDay = toUtcDayNumber(eventDate);
+      const retDay = toUtcDayNumber(returnDate);
+      if (evDay === null || retDay === null || retDay < evDay) {
+        return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+      }
     }
 
     // Explicit allowlist to prevent mass assignment
@@ -511,13 +526,13 @@ exports.updateBooking = async (req, res) => {
       const invMap = {};
       invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
-      let serverTotal = 0;
+      let serverDailyTotal = 0;
       updates.items = req.body.items.map((item) => {
         const inv = invMap[item.itemId];
         const unitPrice = inv ? Number(inv.pricePerUnit || 0) : 0;
         const qty = Math.min(50000, Math.max(1, Math.floor(Number(item.quantity) || 1)));
         const lineTotal = unitPrice * qty;
-        serverTotal += lineTotal;
+        serverDailyTotal += lineTotal;
         return {
           itemId: item.itemId,
           itemName: inv ? inv.name : 'Unknown',
@@ -527,7 +542,19 @@ exports.updateBooking = async (req, res) => {
           returnedQuantity: Math.min(qty, Math.max(0, Number(item.returnedQuantity || 0))),
         };
       });
-      updates.totalAmount = serverTotal;
+      const updatedRentalDays = returnDate ? calculateRentalDays(eventDate, returnDate) : (existingBooking.rentalDays || 1);
+      updates.rentalDays = updatedRentalDays;
+      updates.totalAmount = serverDailyTotal * updatedRentalDays;
+    } else if (req.body.eventDate !== undefined || req.body.returnDate !== undefined) {
+      const updatedRentalDays = returnDate ? calculateRentalDays(eventDate, returnDate) : (existingBooking.rentalDays || 1);
+      updates.rentalDays = updatedRentalDays;
+      const existingDailyTotal = (existingBooking.items || []).reduce(
+        (sum, it) => sum + Number(it.pricePerUnit || 0) * Number(it.quantity || 0),
+        0
+      );
+      if (existingDailyTotal > 0) {
+        updates.totalAmount = existingDailyTotal * updatedRentalDays;
+      }
     }
 
     const updatedBooking = await Booking.findByIdAndUpdate(req.params.id, updates, {
@@ -636,6 +663,7 @@ exports.trackBookingsByPhone = async (req, res) => {
       gmapsLink: b.gmapsLink || '',
       eventDate: b.eventDate,
       returnDate: b.returnDate,
+      rentalDays: b.rentalDays || calculateRentalDays(b.eventDate, b.returnDate),
       eventType: b.eventType,
       status: b.status,
       items: b.items.map((it) => ({
@@ -653,6 +681,10 @@ exports.trackBookingsByPhone = async (req, res) => {
       advancePaymentStatus: b.advancePaymentStatus || 'None',
       upiTransactionRef: b.upiTransactionRef || '',
       paymentMode: b.paymentMode || 'None',
+      balancePaymentStatus: b.balancePaymentStatus || 'None',
+      balancePaymentMode: b.balancePaymentMode || 'None',
+      submittedBalanceAmount: b.submittedBalanceAmount || 0,
+      balanceUpiTransactionRef: b.balanceUpiTransactionRef || '',
       receiptToken: signReceiptToken(b._id),
       createdAt: b.createdAt,
     }));
@@ -698,6 +730,160 @@ exports.verifyAdvancePayment = async (req, res) => {
 
     await booking.save();
     res.json({ success: true, message: `Advance payment ${action}d successfully`, data: booking });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// POST submit post-return balance payment option from Track Booking (Public — requires matching phone & receiptToken)
+exports.submitBalancePayment = async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+
+    const { phone, receiptToken, mode, amount, upiTransactionRef } = req.body;
+    if (!verifyReceiptToken(req.params.id, receiptToken)) {
+      return res.status(403).json({ success: false, message: 'Invalid booking verification token' });
+    }
+
+    const cleanInputLast10 = String(phone || '').replace(/[^0-9]/g, '').slice(-10);
+    if (cleanInputLast10.length !== 10) {
+      return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required' });
+    }
+
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    const bookingLast10 = String(booking.phone || '').replace(/[^0-9]/g, '').slice(-10);
+    if (bookingLast10 !== cleanInputLast10) {
+      return res.status(403).json({ success: false, message: 'Phone number does not match booking' });
+    }
+
+    if (!['Partially Returned', 'Returned'].includes(booking.status)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Balance payment can only be submitted once items are Partially Returned or Returned',
+      });
+    }
+
+    const remainingBalance = Math.max(
+      0,
+      Number(booking.totalAmount || 0) - Number(booking.advanceAmount || 0) - Number(booking.receivedAmount || 0)
+    );
+    if (remainingBalance <= 0) {
+      return res.status(400).json({ success: false, message: 'Booking balance is already settled' });
+    }
+
+    if (booking.balancePaymentStatus === 'Pending Verification') {
+      return res.status(400).json({
+        success: false,
+        message: 'A UPI balance payment is already awaiting store verification',
+      });
+    }
+
+    if (mode === 'UPI') {
+      const numericAmount = Number(amount);
+      if (!Number.isFinite(numericAmount) || numericAmount < 1 || numericAmount > remainingBalance) {
+        return res.status(400).json({
+          success: false,
+          message: `Balance payment amount must be between ₹1 and ₹${remainingBalance.toLocaleString('en-IN')}`,
+        });
+      }
+
+      const cleanUpiRef = typeof upiTransactionRef === 'string' ? upiTransactionRef.trim() : '';
+      if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUpiRef)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Please provide a valid alphanumeric UPI UTR / Transaction Reference (6-40 characters)',
+        });
+      }
+
+      booking.balancePaymentMode = 'UPI';
+      booking.balancePaymentStatus = 'Pending Verification';
+      booking.submittedBalanceAmount = numericAmount;
+      booking.balanceUpiTransactionRef = cleanUpiRef;
+      booking.isAdminSeen = false;
+    } else if (mode === 'Cash') {
+      booking.balancePaymentMode = 'Cash';
+      booking.balancePaymentStatus = 'Pay in Store';
+      booking.submittedBalanceAmount = remainingBalance;
+      booking.balanceUpiTransactionRef = '';
+      booking.isAdminSeen = false;
+    } else {
+      return res.status(400).json({ success: false, message: 'Payment mode must be UPI or Cash' });
+    }
+
+    await booking.save();
+
+    sendBalancePaymentAlert(booking).catch((err) => {
+      console.error('Telegram balance payment alert failed:', err.message);
+    });
+
+    res.json({
+      success: true,
+      message:
+        mode === 'UPI'
+          ? 'UPI balance payment submitted for store verification'
+          : 'Pay in Store option recorded',
+      data: {
+        _id: booking._id,
+        balancePaymentStatus: booking.balancePaymentStatus,
+        balancePaymentMode: booking.balancePaymentMode,
+        submittedBalanceAmount: booking.submittedBalanceAmount,
+        balanceUpiTransactionRef: booking.balanceUpiTransactionRef,
+      },
+    });
+  } catch (error) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+};
+
+// PUT verify customer balance UPI payment (Admin protected)
+exports.verifyBalancePayment = async (req, res) => {
+  try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+    const { action, verifiedAmount } = req.body;
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
+
+    if (action === 'approve') {
+      const remainingBalance = Math.max(
+        0,
+        Number(booking.totalAmount || 0) - Number(booking.advanceAmount || 0) - Number(booking.receivedAmount || 0)
+      );
+      if (remainingBalance <= 0) {
+        return res.status(400).json({ success: false, message: 'Booking balance is already settled' });
+      }
+
+      const amountToCredit =
+        verifiedAmount !== undefined
+          ? Math.max(0, Number(verifiedAmount) || 0)
+          : booking.submittedBalanceAmount || 0;
+
+      if (!Number.isFinite(amountToCredit) || amountToCredit <= 0) {
+        return res.status(400).json({ success: false, message: 'Verified amount must be greater than 0' });
+      }
+      if (amountToCredit > remainingBalance) {
+        return res.status(400).json({
+          success: false,
+          message: `Verified amount cannot exceed remaining balance of ₹${remainingBalance.toLocaleString('en-IN')}`,
+        });
+      }
+
+      booking.receivedAmount = Number(booking.receivedAmount || 0) + amountToCredit;
+      booking.balancePaymentStatus = 'Verified';
+      booking.balancePaymentMode = 'UPI';
+    } else if (action === 'reject') {
+      booking.balancePaymentStatus = 'Rejected';
+    } else {
+      return res.status(400).json({ success: false, message: 'Invalid action. Must be approve or reject' });
+    }
+
+    await booking.save();
+    res.json({ success: true, message: `Balance payment ${action}d successfully`, data: booking });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }

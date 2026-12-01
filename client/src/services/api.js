@@ -27,6 +27,8 @@ export const checkAvailability = (data) => API.post('/bookings/check-availabilit
 export const createBooking = (data) => API.post('/bookings', data);
 export const updateBooking = (id, data) => API.put(`/bookings/${id}`, data);
 export const verifyAdvancePayment = (id, data) => API.put(`/bookings/${id}/verify-advance`, data);
+export const submitBalancePayment = (id, data) => API.post(`/bookings/${id}/balance-payment`, data);
+export const verifyBalancePayment = (id, data) => API.put(`/bookings/${id}/verify-balance`, data);
 export const deleteBooking = (id) => API.delete(`/bookings/${id}`);
 export const updateReturn = (id, data) => API.put(`/bookings/${id}/return`, data);
 

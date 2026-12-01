@@ -73,6 +73,11 @@ const bookingSchema = new mongoose.Schema(
     returnDate: {
       type: Date,
     },
+    rentalDays: {
+      type: Number,
+      default: 1,
+      min: 1,
+    },
     eventType: {
       type: String,
       default: 'General',
@@ -136,6 +141,27 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       enum: ['Cash', 'UPI', 'None'],
       default: 'None',
+    },
+    balancePaymentStatus: {
+      type: String,
+      enum: ['None', 'Pending Verification', 'Verified', 'Rejected', 'Pay in Store'],
+      default: 'None',
+    },
+    balancePaymentMode: {
+      type: String,
+      enum: ['None', 'UPI', 'Cash'],
+      default: 'None',
+    },
+    submittedBalanceAmount: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    balanceUpiTransactionRef: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [50, 'Balance UPI transaction reference cannot exceed 50 characters'],
     },
     isAdminSeen: {
       type: Boolean,

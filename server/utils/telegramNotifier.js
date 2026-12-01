@@ -152,6 +152,7 @@ async function sendNewBookingAlert(booking, { createdByAdmin = false } = {}) {
     `📞 Phone: <code>${escapeHtml(booking.phone)}</code>${addressLine}${gmapsLine}`,
     `🎉 Event: ${escapeHtml(booking.eventType || 'General')} (${formatDateIn(booking.eventDate)})`,
     booking.returnDate ? `↩️ Return: ${formatDateIn(booking.returnDate)}` : null,
+    Number(booking.rentalDays || 1) > 1 ? `⏱ Duration: <b>${Number(booking.rentalDays)} Days</b>` : null,
     ``,
     `🍲 <b>Vessels:</b>`,
     `${itemLines}${moreCount}`,
@@ -165,9 +166,43 @@ async function sendNewBookingAlert(booking, { createdByAdmin = false } = {}) {
   return sendTelegramMessage(text);
 }
 
+async function sendBalancePaymentAlert(booking) {
+  if (!isTelegramConfigured()) return { sent: false, reason: 'not_configured' };
+
+  const primaryClientUrl = (process.env.CLIENT_URL || '')
+    .split(',')
+    .map((s) => s.trim().replace(/\/+$/, ''))
+    .find(Boolean);
+
+  const isUpi = booking.balancePaymentStatus === 'Pending Verification';
+  const header = isUpi
+    ? `💳 <b>Balance UPI Payment Pending Approval: ${escapeHtml(booking.bookingNumber || '')}</b>`
+    : `🏪 <b>Pay in Store Selected: ${escapeHtml(booking.bookingNumber || '')}</b>`;
+
+  const amountLine = isUpi
+    ? `⏳ Submitted UPI Balance: <b>₹${Number(booking.submittedBalanceAmount || 0).toLocaleString('en-IN')}</b>\n🔢 UTR: <code>${escapeHtml(booking.balanceUpiTransactionRef || 'N/A')}</code>`
+    : `💵 Customer opted to pay remaining balance of <b>₹${Number(booking.submittedBalanceAmount || 0).toLocaleString('en-IN')}</b> in store.`;
+
+  const linkLine = primaryClientUrl
+    ? `\n\n🔗 <a href="${escapeHtml(primaryClientUrl)}/bookings/${booking._id}">Review Booking in Admin</a>`
+    : '';
+
+  const text = [
+    header,
+    ``,
+    `👤 Customer: <b>${escapeHtml(booking.customerName)}</b>`,
+    `📞 Phone: <code>${escapeHtml(booking.phone)}</code>`,
+    `📦 Status: <b>${escapeHtml(booking.status)}</b>`,
+    amountLine + linkLine,
+  ].join('\n');
+
+  return sendTelegramMessage(text);
+}
+
 module.exports = {
   escapeHtml,
   isTelegramConfigured,
   sendTelegramMessage,
   sendNewBookingAlert,
+  sendBalancePaymentAlert,
 };

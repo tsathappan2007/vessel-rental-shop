@@ -21,9 +21,14 @@ import {
   Layers,
   MapPin,
   ExternalLink,
-  ArrowLeft
+  ArrowLeft,
+  QrCode,
+  Copy,
+  Store
 } from 'lucide-react';
-import { trackBookings, downloadPDF, getShopInfo } from '../services/api';
+import { trackBookings, downloadPDF, getShopInfo, submitBalancePayment } from '../services/api';
+import LocalQrCode from '../components/LocalQrCode';
+import { calculateRentalDays } from '../utils/rentalDuration';
 
 const STATUS_CONFIG = {
   Booked: {
@@ -51,6 +56,290 @@ const STATUS_CONFIG = {
     desc: 'All vessels returned and final settlement completed.'
   }
 };
+
+function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
+  const total = Number(booking.totalAmount || 0);
+  const advance = Number(booking.advanceAmount || 0);
+  const received = Number(booking.receivedAmount || 0);
+  const balance = Math.max(0, total - advance - received);
+
+  const [mode, setMode] = useState('UPI');
+  const [payAmount, setPayAmount] = useState(String(balance));
+  const [utr, setUtr] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setPayAmount(String(balance));
+  }, [balance, booking._id]);
+
+  if (!['Partially Returned', 'Returned'].includes(booking.status) || balance <= 0) {
+    return null;
+  }
+
+  const numericPay = Math.min(balance, Math.max(0, Number(payAmount) || 0));
+  const upiId = shop.upiId || '9443401815@upi';
+  const payeeName = shop.upiPayeeName || shop.name || 'Amman Vessels';
+  const balanceUpiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
+    payeeName
+  )}&am=${numericPay}&cu=INR&tn=${encodeURIComponent(`${booking.bookingNumber || 'Booking'} Balance`)}`;
+
+  const handleUpiSubmit = async (e) => {
+    e.preventDefault();
+    if (!Number.isFinite(numericPay) || numericPay < 1 || numericPay > balance) {
+      toast.warning(`Enter a valid amount between ₹1 and ₹${balance.toLocaleString('en-IN')}`);
+      return;
+    }
+    const cleanUtr = utr.trim();
+    if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUtr)) {
+      toast.warning('UPI UTR / Transaction Reference must be 6-40 alphanumeric characters');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      await submitBalancePayment(booking._id, {
+        phone: searchPhone || booking.phone,
+        receiptToken: booking.receiptToken,
+        mode: 'UPI',
+        amount: numericPay,
+        upiTransactionRef: cleanUtr,
+      });
+      toast.success('UPI balance payment submitted for store verification!');
+      setUtr('');
+      onSuccess();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to submit UPI balance payment');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePayInStore = async () => {
+    setSubmitting(true);
+    try {
+      await submitBalancePayment(booking._id, {
+        phone: searchPhone || booking.phone,
+        receiptToken: booking.receiptToken,
+        mode: 'Cash',
+      });
+      toast.success('Pay in Store option saved!');
+      onSuccess();
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to record Pay in Store selection');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (booking.balancePaymentStatus === 'Pending Verification') {
+    return (
+      <div className="p-4 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-950 text-xs space-y-1.5">
+        <div className="flex items-center gap-2 font-black">
+          <Clock className="w-4 h-4 text-amber-600 animate-spin shrink-0" />
+          <span>
+            UPI Balance Payment of ₹{Number(booking.submittedBalanceAmount || 0).toLocaleString('en-IN')} Awaiting Store Verification
+          </span>
+        </div>
+        <p className="text-[11px] text-amber-800">
+          UTR / Reference: <strong className="font-mono">{booking.balanceUpiTransactionRef || 'Submitted'}</strong>. Your balance will be updated as soon as the store confirms receipt.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-br from-amber-50/80 via-white to-orange-50/70 border-2 border-amber-200 space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-amber-200/70">
+        <div>
+          <h4 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+            <IndianRupee className="w-4 h-4 text-amber-600" />
+            <span>Complete Remaining Balance Payment</span>
+          </h4>
+          <p className="text-[11px] text-slate-500 mt-0.5">
+            Pay via UPI now or select Pay in Store to settle at the shop counter.
+          </p>
+        </div>
+        <span className="self-start sm:self-auto px-3 py-1 rounded-full bg-rose-100 text-rose-800 border border-rose-200 text-xs font-black shrink-0">
+          Due: ₹{balance.toLocaleString('en-IN')}
+        </span>
+      </div>
+
+      {booking.balancePaymentStatus === 'Rejected' && (
+        <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+          <strong>Previous UPI submission could not be verified.</strong> Please verify your UTR number and resubmit, or choose Pay in Store.
+        </div>
+      )}
+
+      {booking.balancePaymentStatus === 'Pay in Store' && (
+        <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 text-xs flex items-center gap-2">
+          <Store className="w-4 h-4 text-blue-600 shrink-0" />
+          <span>
+            <strong>Pay in Store selected</strong> for ₹{balance.toLocaleString('en-IN')}. You can also pay online via UPI below anytime.
+          </span>
+        </div>
+      )}
+
+      {/* Mode Switcher */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setMode('UPI')}
+          className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-start gap-2.5 ${
+            mode === 'UPI'
+              ? 'border-amber-500 bg-amber-50/60 shadow-sm'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`}
+        >
+          <QrCode className={`w-4 h-4 mt-0.5 shrink-0 ${mode === 'UPI' ? 'text-amber-600' : 'text-slate-400'}`} />
+          <div>
+            <p className="text-xs font-black text-slate-900">Pay via UPI</p>
+            <p className="text-[11px] text-slate-500">Scan QR or pay using GPay / PhonePe / Paytm</p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setMode('Cash')}
+          className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-start gap-2.5 ${
+            mode === 'Cash'
+              ? 'border-amber-500 bg-amber-50/60 shadow-sm'
+              : 'border-slate-200 bg-white hover:border-slate-300'
+          }`}
+        >
+          <Store className={`w-4 h-4 mt-0.5 shrink-0 ${mode === 'Cash' ? 'text-amber-600' : 'text-slate-400'}`} />
+          <div>
+            <p className="text-xs font-black text-slate-900">Pay in Store</p>
+            <p className="text-[11px] text-slate-500">Pay balance by cash / card at our store counter</p>
+          </div>
+        </button>
+      </div>
+
+      {mode === 'UPI' ? (
+        <form onSubmit={handleUpiSubmit} className="space-y-4 pt-1">
+          <div className="flex flex-col md:flex-row items-center gap-4 p-4 rounded-2xl bg-white border border-amber-200/80">
+            <div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm text-center shrink-0">
+              {shop.upiQrImage ? (
+                <img
+                  src={shop.upiQrImage}
+                  alt="Shop UPI QR Code"
+                  className="w-32 h-32 object-contain mx-auto rounded-lg"
+                />
+              ) : (
+                <LocalQrCode
+                  value={balanceUpiUrl}
+                  alt="Shop UPI QR Code"
+                  className="w-32 h-32 object-contain mx-auto rounded-lg"
+                />
+              )}
+              <p className="text-[10px] font-bold text-slate-500 mt-1.5 uppercase">Scan &amp; Pay</p>
+            </div>
+
+            <div className="space-y-2.5 flex-1 text-center md:text-left min-w-0">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-amber-800 block">
+                  Store UPI ID
+                </span>
+                <div className="flex items-center justify-center md:justify-start gap-1.5 mt-1">
+                  <code className="text-sm font-black text-slate-900 bg-slate-50 px-2.5 py-1 rounded-lg border border-slate-200 truncate">
+                    {upiId}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(upiId);
+                      toast.info('UPI ID copied!');
+                    }}
+                    className="p-1.5 rounded-lg bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 transition-colors"
+                    title="Copy UPI ID"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+
+              <a
+                href={balanceUpiUrl}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs shadow-sm transition-all active:scale-95"
+              >
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Open in UPI App (₹{numericPay.toLocaleString('en-IN')})</span>
+              </a>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                Amount Paid (₹) <span className="text-rose-500">*</span>
+              </label>
+              <div className="relative">
+                <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs">₹</span>
+                <input
+                  type="number"
+                  min="1"
+                  max={balance}
+                  required
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="w-full border border-slate-300 bg-white rounded-xl pl-7 pr-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                />
+              </div>
+              <span className="text-[10px] text-slate-500 mt-1 block">
+                Max payable balance: ₹{balance.toLocaleString('en-IN')}
+              </span>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-bold text-slate-700 uppercase tracking-wider mb-1">
+                UPI UTR / Reference No. <span className="text-rose-500">*</span>
+              </label>
+              <input
+                type="text"
+                required
+                value={utr}
+                onChange={(e) => setUtr(e.target.value)}
+                placeholder="e.g. 412389123456"
+                className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+              />
+              <span className="text-[10px] text-slate-500 mt-1 block">
+                6-40 character UTR / Transaction ID from your UPI receipt
+              </span>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={submitting}
+            className="w-full py-3 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 disabled:opacity-50 text-white font-bold text-xs sm:text-sm shadow-md transition-all flex items-center justify-center gap-1.5 active:scale-95"
+          >
+            {submitting ? <RefreshCw className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+            <span>{submitting ? 'Submitting Payment...' : 'Submit Balance UPI Payment'}</span>
+          </button>
+        </form>
+      ) : (
+        <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 text-xs">
+          <p className="text-slate-600 leading-relaxed">
+            Settle your remaining balance of <strong>₹{balance.toLocaleString('en-IN')}</strong> directly at our Devakottai store counter ({shop.address || 'Manthoppu Street, Devakottai'}).
+          </p>
+          <button
+            type="button"
+            disabled={submitting || booking.balancePaymentStatus === 'Pay in Store'}
+            onClick={handlePayInStore}
+            className="w-full py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 disabled:opacity-50 text-amber-300 font-bold text-xs shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95"
+          >
+            <Store className="w-4 h-4" />
+            <span>
+              {booking.balancePaymentStatus === 'Pay in Store'
+                ? 'Pay in Store Already Selected'
+                : submitting
+                ? 'Saving Selection...'
+                : 'Confirm Pay in Store'}
+            </span>
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function TrackBooking() {
   const { t } = useTranslation();
@@ -229,6 +518,10 @@ export default function TrackBooking() {
             <div className="space-y-5">
               {bookings.map((booking) => {
                 const statusConf = STATUS_CONFIG[booking.status] || STATUS_CONFIG.Booked;
+                const rentalDays = Math.max(
+                  1,
+                  Number(booking.rentalDays || calculateRentalDays(booking.eventDate, booking.returnDate))
+                );
                 const total = Number(booking.totalAmount || 0);
                 const advance = Number(booking.advanceAmount || 0);
                 const received = Number(booking.receivedAmount || 0);
@@ -289,6 +582,11 @@ export default function TrackBooking() {
                             </span>
                             <span className="font-bold text-slate-800 text-sm">
                               {booking.returnDate ? formatDate(booking.returnDate) : 'Not Specified'}
+                              {rentalDays > 1 && booking.returnDate && (
+                                <span className="ml-1.5 text-xs font-bold text-amber-700">
+                                  ({rentalDays} Days)
+                                </span>
+                              )}
                             </span>
                           </div>
                         </div>
@@ -420,16 +718,23 @@ export default function TrackBooking() {
                         </div>
 
                         {/* Download Invoice Button */}
-                        <a
-                          href={downloadPDF(booking._id, booking.receiptToken)}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
-                        >
-                          <Download className="w-4 h-4" />
-                          <span>Download Receipt (PDF)</span>
-                        </a>
-                      </div>
+                          <a
+                            href={downloadPDF(booking._id, booking.receiptToken)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                          >
+                            <Download className="w-4 h-4" />
+                            <span>Download Receipt (PDF)</span>
+                          </a>
+                        </div>
+
+                      <BalanceSettlementCard
+                        booking={booking}
+                        shop={shop}
+                        searchPhone={phone}
+                        onSuccess={() => handleSearch(phone)}
+                      />
                     </div>
                   </div>
                 );
