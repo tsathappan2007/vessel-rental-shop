@@ -190,14 +190,6 @@ export default function Home() {
       ? inventory.slice(0, 18).map((item) => `🍲 ${item.name}`)
       : DEFAULT_TICKER_ITEMS;
 
-  const slideFeaturedItems =
-    inventory.length > 0
-      ? inventory
-          .slice((currentSlide * 3) % inventory.length, ((currentSlide * 3) % inventory.length) + 3)
-          .map((i) => i.name)
-          .join(' • ')
-      : '';
-
   return (
     <div className="space-y-20 pb-16 overflow-hidden">
       {/* ── HERO SECTION WITH SLIDING IMAGES ── */}
@@ -247,14 +239,6 @@ export default function Home() {
               {HERO_SLIDES[currentSlide].subtitle}
             </p>
 
-            {/* Quick Vessel Specs (from live inventory only) */}
-            {slideFeaturedItems && (
-              <div className="inline-block px-4 py-2 rounded-2xl bg-slate-900/70 border border-white/15 backdrop-blur-md text-xs sm:text-sm text-slate-200">
-                <span className="text-amber-400 font-bold">In Our Inventory:</span>{' '}
-                {slideFeaturedItems}
-              </div>
-            )}
-
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row items-center gap-3.5 pt-2">
               <Link
@@ -282,26 +266,26 @@ export default function Home() {
             </div>
 
             {/* Quick Mobile Tracking Bar on Hero */}
-            <div className="pt-2 max-w-xl">
+            <div className="pt-1 w-full max-w-2xl">
               <form
                 onSubmit={handleQuickTrack}
-                className="flex items-center gap-2 bg-slate-900/90 backdrop-blur-md p-1.5 sm:p-2 rounded-2xl border border-white/20 shadow-2xl"
+                className="flex items-center gap-2 bg-slate-900/90 backdrop-blur-md p-1.5 rounded-2xl border border-white/20 shadow-2xl"
               >
-                <div className="flex items-center gap-2 pl-3 flex-1 min-w-0">
+                <div className="flex items-center gap-2.5 pl-3 sm:pl-4 flex-1 min-w-0">
                   <Phone className="w-4 h-4 text-amber-400 flex-shrink-0" />
                   <input
                     type="tel"
                     value={trackPhone}
                     onChange={(e) => setTrackPhone(e.target.value)}
                     placeholder="Track booking by mobile number..."
-                    className="bg-transparent text-white text-xs sm:text-sm placeholder-slate-400 focus:outline-none w-full font-medium"
+                    className="bg-transparent text-white text-sm placeholder-slate-400 focus:outline-none w-full font-medium py-1"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="px-4 sm:px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs transition-all active:scale-95 flex items-center gap-1.5 flex-shrink-0"
+                  className="px-4 sm:px-6 py-2.5 sm:py-3 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs sm:text-sm transition-all active:scale-95 flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap shadow-md"
                 >
-                  <Search className="w-3.5 h-3.5" />
+                  <Search className="w-4 h-4" />
                   <span>Track Status</span>
                 </button>
               </form>
