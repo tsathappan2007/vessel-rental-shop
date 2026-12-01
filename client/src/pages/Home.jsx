@@ -76,28 +76,28 @@ const OCCASIONS = [
   {
     title: 'Weddings & Receptions',
     tamil: 'திருமண விழா & வரவேற்பு',
-    image: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-feast.jpg',
     desc: 'Grand multi-course feast vessel setups for 200 to 5,000+ guests. Complete cooking, serving, and dining infrastructure.',
     highlight: 'Full Feast Package',
   },
   {
     title: 'Temple Festivals & Annadhanam',
     tamil: 'கோவில் திருவிழா & அன்னதானம்',
-    image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-festival.jpg',
     desc: 'Heavy-duty cooking vessels, large-scale serving containers, and sturdy event equipment for mass community feeding.',
     highlight: 'Mega Scale Capacity',
   },
   {
     title: 'Birthdays & Private Parties',
     tamil: 'பிறந்தநாள் & சுபநிகழ்ச்சிகள்',
-    image: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-serving.jpg',
     desc: 'Convenient medium-capacity cooking pots, serving utensils, and event essentials tailored for family gatherings.',
     highlight: 'Intimate & Modern',
   },
   {
     title: 'Housewarming & Poojas',
     tamil: 'கிரகப்பிரவேசம் & பூஜைகள்',
-    image: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-equipment.jpg',
     desc: 'Traditional sanitized cooking and serving utensils selected for sacred rituals and home celebrations.',
     highlight: 'Traditional Sacred Sets',
   },
@@ -109,7 +109,8 @@ export default function Home() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [trackPhone, setTrackPhone] = useState('');
   const [inventory, setInventory] = useState([]);
-  const [eventSets, setEventSets] = useState(OCCASIONS);
+  const [eventSets, setEventSets] = useState([]);
+  const [eventSetsLoaded, setEventSetsLoaded] = useState(false);
   const [shop, setShop] = useState({
     name: 'Amman Vessels Rental Shop',
     phone: '+91 9443401815',
@@ -160,11 +161,13 @@ export default function Home() {
 
     getPublicEventSets()
       .then((res) => {
-        if (res.data?.data && res.data.data.length > 0) {
-          setEventSets(res.data.data);
-        }
+        setEventSets(Array.isArray(res.data?.data) ? res.data.data : []);
+        setEventSetsLoaded(true);
       })
-      .catch(() => {});
+      .catch(() => {
+        setEventSets(OCCASIONS);
+        setEventSetsLoaded(true);
+      });
   }, []);
 
   const filteredItems = inventory.filter((item) => {
@@ -451,6 +454,7 @@ export default function Home() {
       </section>
 
       {/* ── OCCASIONS SLIDING GALLERY ── */}
+      {eventSetsLoaded && eventSets.length > 0 && (
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
           <div className="space-y-2">
@@ -484,10 +488,10 @@ export default function Home() {
               {/* Image with zoom effect */}
               <div className="relative h-48 overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900">
                 <img
-                  src={occ.image || 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80'}
+                  src={occ.image || '/banners/banner-serving.jpg'}
                   alt={occ.title}
                   onError={(e) => {
-                    e.currentTarget.src = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80';
+                    e.currentTarget.src = '/banners/banner-serving.jpg';
                   }}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                 />
@@ -546,6 +550,7 @@ export default function Home() {
           ))}
         </div>
       </section>
+      )}
 
       {/* ── VESSEL CATALOGUE & SEARCH SECTION (NO PRICE, NO STOCK) ── */}
       <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">

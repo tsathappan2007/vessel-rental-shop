@@ -6,7 +6,7 @@ const DEFAULT_EVENT_SETS = [
   {
     title: 'Weddings & Receptions',
     tamil: 'திருமண விழா & வரவேற்பு',
-    image: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-feast.jpg',
     desc: 'Grand multi-course feast vessel setups for 200 to 5,000+ guests. Complete cooking, serving, and dining infrastructure.',
     highlight: 'Full Feast Package',
     eventType: 'Wedding',
@@ -17,7 +17,7 @@ const DEFAULT_EVENT_SETS = [
   {
     title: 'Temple Festivals & Annadhanam',
     tamil: 'கோவில் திருவிழா & அன்னதானம்',
-    image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-festival.jpg',
     desc: 'Heavy-duty cooking vessels, large-scale serving containers, and sturdy event equipment for mass community feeding.',
     highlight: 'Mega Scale Capacity',
     eventType: 'Temple Festival',
@@ -28,7 +28,7 @@ const DEFAULT_EVENT_SETS = [
   {
     title: 'Birthdays & Private Parties',
     tamil: 'பிறந்தநாள் & சுபநிகழ்ச்சிகள்',
-    image: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-serving.jpg',
     desc: 'Convenient medium-capacity cooking pots, serving utensils, and event essentials tailored for family gatherings.',
     highlight: 'Intimate & Modern',
     eventType: 'Birthday',
@@ -39,7 +39,7 @@ const DEFAULT_EVENT_SETS = [
   {
     title: 'Housewarming & Poojas',
     tamil: 'கிரகப்பிரவேசம் & பூஜைகள்',
-    image: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=80',
+    image: '/banners/banner-equipment.jpg',
     desc: 'Traditional sanitized cooking and serving utensils selected for sacred rituals and home celebrations.',
     highlight: 'Traditional Sacred Sets',
     eventType: 'Housewarming / Pooja',
@@ -49,7 +49,31 @@ const DEFAULT_EVENT_SETS = [
   },
 ];
 
+const LEGACY_IMAGE_MIGRATION = [
+  {
+    old: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=800&q=80',
+    next: '/banners/banner-feast.jpg',
+  },
+  {
+    old: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
+    next: '/banners/banner-festival.jpg',
+  },
+  {
+    old: 'https://images.unsplash.com/photo-1609137144822-44f2d3a37b3d?auto=format&fit=crop&w=800&q=80',
+    next: '/banners/banner-festival.jpg',
+  },
+  {
+    old: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=800&q=80',
+    next: '/banners/banner-serving.jpg',
+  },
+  {
+    old: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=80',
+    next: '/banners/banner-equipment.jpg',
+  },
+];
+
 let seedPromise = null;
+let migratedLegacyImages = false;
 async function ensureDefaultEventSets() {
   const count = await EventSet.countDocuments();
   if (count === 0) {
@@ -59,6 +83,14 @@ async function ensureDefaultEventSets() {
       });
     }
     await seedPromise;
+    migratedLegacyImages = true;
+  } else if (!migratedLegacyImages) {
+    migratedLegacyImages = true;
+    await Promise.all(
+      LEGACY_IMAGE_MIGRATION.map(({ old, next }) =>
+        EventSet.updateMany({ image: old }, { $set: { image: next } })
+      )
+    );
   }
 }
 
