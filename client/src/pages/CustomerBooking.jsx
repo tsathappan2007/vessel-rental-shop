@@ -24,7 +24,7 @@ import {
   ChefHat,
   Copy
 } from 'lucide-react';
-import { getInventory, createBooking, getShopInfo } from '../services/api';
+import { getInventory, createBooking, getShopInfo, getPublicEventSetById } from '../services/api';
 import LocalQrCode from '../components/LocalQrCode';
 
 const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Housewarming / Pooja', 'Corporate / Catering', 'Other'];
@@ -34,8 +34,10 @@ export default function CustomerBooking() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const preselectedItemId = searchParams.get('item');
+  const preselectedEventSetId = searchParams.get('eventSet');
 
   const [inventory, setInventory] = useState([]);
+  const [loadedEventSetName, setLoadedEventSetName] = useState('');
   const [shop, setShop] = useState({
     name: 'Amman Vessels Rental Shop',
     phone: '+91 9443401815',
@@ -81,7 +83,31 @@ export default function CustomerBooking() {
         }
       })
       .catch(() => toast.error('Failed to load inventory items'));
-  }, [preselectedItemId]);
+
+    if (preselectedEventSetId) {
+      getPublicEventSetById(preselectedEventSetId)
+        .then((r) => {
+          const setDoc = r.data?.data;
+          if (!setDoc) return;
+          setLoadedEventSetName(setDoc.title);
+          if (setDoc.eventType) {
+            setForm((prev) => ({
+              ...prev,
+              eventType: EVENT_TYPES.includes(setDoc.eventType) ? setDoc.eventType : prev.eventType,
+            }));
+          }
+          if (setDoc.items && setDoc.items.length > 0) {
+            setItemRows(
+              setDoc.items.map((it) => ({
+                itemId: it.itemId,
+                quantity: it.quantity || 1,
+              }))
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  }, [preselectedItemId, preselectedEventSetId]);
 
   const setField = (e) => setForm({ ...form, [e.target.name]: e.target.value });
   const addRow = () => setItemRows([...itemRows, { itemId: '', quantity: 1 }]);
@@ -320,7 +346,7 @@ export default function CustomerBooking() {
               </div>
               <div>
                 <h2 className="font-bold text-slate-900 text-base">Select Vessels & Quantities</h2>
-                <p className="text-xs text-slate-500">Pick required cauldrons, ladles, boilers, and plates</p>
+                <p className="text-xs text-slate-500">Pick required cooking vessels, serving utensils, and event equipment</p>
               </div>
             </div>
 
@@ -328,6 +354,15 @@ export default function CustomerBooking() {
               {itemRows.length} {itemRows.length === 1 ? 'Vessel' : 'Vessels'}
             </span>
           </div>
+
+          {loadedEventSetName && (
+            <div className="p-3.5 rounded-2xl bg-emerald-50 border border-emerald-200 text-emerald-900 text-xs flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                Pre-loaded <strong>{loadedEventSetName}</strong> event set! You can adjust counts or add/remove items below.
+              </span>
+            </div>
+          )}
 
           <div className="space-y-3.5">
             {itemRows.map((row, i) => {
@@ -366,7 +401,7 @@ export default function CustomerBooking() {
                         <option value="">-- Choose Vessel / Appliance --</option>
                         {inventory.map((item) => (
                           <option key={item._id} value={item._id}>
-                            {item.name} {item.pricePerUnit > 0 ? `(₹${item.pricePerUnit}/unit)` : ''}
+                            {item.name}
                           </option>
                         ))}
                       </select>

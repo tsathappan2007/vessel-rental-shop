@@ -16,7 +16,8 @@ import {
   X,
   ChefHat,
   Search,
-  QrCode
+  QrCode,
+  Layers
 } from 'lucide-react';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -28,6 +29,7 @@ import TrackBooking from './pages/TrackBooking';
 import BookingDetail from './pages/BookingDetail';
 import PrintReceipt from './pages/PrintReceipt';
 import AdvanceSettings from './pages/AdvanceSettings';
+import EventSets from './pages/EventSets';
 import Login from './pages/Login';
 import i18n from './i18n/i18n';
 import { AuthProvider, useAuth } from './context/AuthContext';
@@ -38,6 +40,7 @@ const NAV_LINKS = (t, isAdmin) => {
       { to: '/', label: t('nav_dashboard'), icon: LayoutDashboard, end: true },
       { to: '/inventory', label: t('nav_inventory'), icon: Package, end: false },
       { to: '/bookings', label: t('nav_bookings'), icon: CalendarCheck, end: false },
+      { to: '/event-sets', label: 'Event Sets', icon: Layers, end: false },
       { to: '/advance-settings', label: 'Advance UPI', icon: QrCode, end: false },
       { to: '/bookings/new', label: t('nav_new_booking'), icon: PlusCircle, end: false, highlight: true },
     ];
@@ -290,6 +293,7 @@ function AppRoutes() {
       {/* Protected Admin routes */}
       <Route path="/inventory" element={isAdmin ? <Inventory /> : <Navigate to="/login" replace />} />
       <Route path="/bookings" element={isAdmin ? <Bookings /> : <Navigate to="/login" replace />} />
+      <Route path="/event-sets" element={isAdmin ? <EventSets /> : <Navigate to="/login" replace />} />
       <Route path="/advance-settings" element={isAdmin ? <AdvanceSettings /> : <Navigate to="/login" replace />} />
       <Route path="/bookings/:id" element={isAdmin ? <BookingDetail /> : <Navigate to="/login" replace />} />
       <Route path="/bookings/:id/print" element={isAdmin ? <PrintReceipt /> : <Navigate to="/login" replace />} />

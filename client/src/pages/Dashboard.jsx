@@ -255,6 +255,14 @@ export default function Dashboard() {
           </Link>
 
           <Link
+            to="/event-sets"
+            className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
+          >
+            <Layers className="w-4 h-4 shrink-0 text-amber-600" />
+            <span className="truncate">Event Sets</span>
+          </Link>
+
+          <Link
             to="/advance-settings"
             className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
           >

@@ -23,86 +23,82 @@ import {
   Check,
   ChefHat
 } from 'lucide-react';
-import { getInventory, getShopInfo } from '../services/api';
+import { getInventory, getShopInfo, getPublicEventSets } from '../services/api';
 
 // Curated high-res imagery for the sliding hero carousel & celebrations
 const HERO_SLIDES = [
   {
     image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=1600&q=85',
     title: 'Grand Feast Cooking Vessels',
-    tamilTitle: 'பாரம்பரிய சமையல் சட்டி & பிரியாணி தேக்',
-    subtitle: 'Heavy-duty aluminum, brass & stainless steel cauldrons engineered for massive wedding feasts & family celebrations.',
+    tamilTitle: 'பாரம்பரிய சமையல் மற்றும் விருந்து பாத்திரங்கள்',
+    subtitle: 'Heavy-duty aluminium, brass & stainless steel vessels engineered for massive wedding feasts & family celebrations.',
     badge: 'WEDDINGS & RECEPTIONS',
-    vessels: 'Biryani Deg • Dum Covers • Kedaari'
   },
   {
     image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=85',
     title: 'Festivals & Annadhanam Essentials',
     tamilTitle: 'கோவில் திருவிழா & அன்னதான பாத்திரங்கள்',
-    subtitle: 'Extra-large capacity cooking pots, giant Thuzhavu Karandi, and boiling tubs tailored for non-stop community feeding.',
+    subtitle: 'Extra-large capacity cooking vessels, serving sets, and event equipment tailored for non-stop community feeding.',
     badge: 'TEMPLE FESTIVALS & ANNADHANAM',
-    vessels: 'Anda • Pongal Paanai • Long Karandi'
   },
   {
     image: 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&w=1600&q=85',
     title: 'Pristine Polished Serving Sets',
     tamilTitle: 'பளபளக்கும் பரிமாறும் பாத்திரங்கள் & கரண்டிகள்',
-    subtitle: 'Thoroughly sanitized and mirror-polished serving buckets, sambar tubs, chafing dishes, and dining plate collections.',
+    subtitle: 'Thoroughly sanitized and mirror-polished serving vessels, buckets, ladles, and dining collections.',
     badge: 'HYGIENICALLY SANITIZED',
-    vessels: 'Sambar Buckets • Dining Plates • Chafing Dishes'
   },
   {
     image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=1600&q=85',
-    title: 'Hot Beverage & Idli Infrastructure',
-    tamilTitle: 'டீ, காபி பாய்லர் & இட்லி கொப்பரை',
-    subtitle: 'Heavy-capacity double-walled tea & coffee boilers, commercial Idli Kopparai, and water storage drums.',
-    badge: 'HOT BUFFET INFRASTRUCTURE',
-    vessels: 'Tea Boilers 20L-100L • Idli Kopparai'
+    title: 'Stoves, Appliances & Event Gear',
+    tamilTitle: 'அடுப்புகள், மின்சாதனங்கள் & நிகழ்வு உபகரணங்கள்',
+    subtitle: 'Commercial cooking stoves, kitchen appliances, seating, and utility essentials ready for your celebration.',
+    badge: 'COMPLETE EVENT INFRASTRUCTURE',
   }
 ];
 
-const MARQUEE_ITEMS = [
-  '🍲 பிரியாணி தேக் (Biryani Deg)',
-  '🥘 சமையல் சட்டி (Cooking Satti)',
-  '🥄 துழாவு கரண்டி (Thuzhavu Karandi)',
-  '☕ டீ பாய்லர் (Tea Boilers 20L-100L)',
-  '🍳 சல்லி கரண்டி (Salli Karandi)',
-  '🍽️ சாப்பாட்டு தட்டு (Dining Plates)',
-  '🥣 சாம்பார் வாளி (Sambar Buckets)',
-  '🥟 இட்லி கொப்பரை (Idli Kopparai)',
-  '🪣 தண்ணீர் டிரம்கள் (Water Drums)',
-  '🥘 தம் மூடி (Dum Lids & Covers)',
-  '🔥 கமர்ஷியல் அடுப்பு (Commercial Stoves)',
-  '🏺 பித்தளை உருளி (Brass Uruli)'
+const DEFAULT_TICKER_ITEMS = [
+  '✨ Devakottai Event Vessel Rentals',
+  '🥘 Sanitized Food-Grade Inventory',
+  '📱 Easy Online Reservation',
+  '🧾 Instant Mobile Tracking & PDF Receipts',
 ];
+
+function getItemGroupKey(name = '') {
+  const trimmed = name.trim();
+  if (trimmed.startsWith('சி.')) return 'Steel';
+  if (trimmed.startsWith('அ.') || trimmed.startsWith('அ ')) return 'Aluminium';
+  if (trimmed.startsWith('பி.')) return 'Brass';
+  return 'Equipment';
+}
 
 const OCCASIONS = [
   {
     title: 'Weddings & Receptions',
     tamil: 'திருமண விழா & வரவேற்பு',
     image: 'https://images.unsplash.com/photo-1583939003579-730e3918a45a?auto=format&fit=crop&w=800&q=80',
-    desc: 'Grand multi-course feast setups for 200 to 5,000+ guests. Complete biryani cooking degs, dum covers, and dining plate sets.',
+    desc: 'Grand multi-course feast vessel setups for 200 to 5,000+ guests. Complete cooking, serving, and dining infrastructure.',
     highlight: 'Full Feast Package',
   },
   {
     title: 'Temple Festivals & Annadhanam',
     tamil: 'கோவில் திருவிழா & அன்னதானம்',
-    image: 'https://images.unsplash.com/photo-1609137144822-44f2d3a37b3d?auto=format&fit=crop&w=800&q=80',
-    desc: 'Massive cooking cauldrons, pongal paanai, boiling tubs, and sturdy long-handled ladles for mass prasadam preparation.',
+    image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80',
+    desc: 'Heavy-duty cooking vessels, large-scale serving containers, and sturdy event equipment for mass community feeding.',
     highlight: 'Mega Scale Capacity',
   },
   {
     title: 'Birthdays & Private Parties',
     tamil: 'பிறந்தநாள் & சுபநிகழ்ச்சிகள்',
     image: 'https://images.unsplash.com/photo-1464366400600-7168b8af9bc3?auto=format&fit=crop&w=800&q=80',
-    desc: 'Medium-sized pots, modern food warmers, dessert bowls, and stainless steel snack vessels for family gatherings.',
+    desc: 'Convenient medium-capacity cooking pots, serving utensils, and event essentials tailored for family gatherings.',
     highlight: 'Intimate & Modern',
   },
   {
     title: 'Housewarming & Poojas',
     tamil: 'கிரகப்பிரவேசம் & பூஜைகள்',
     image: 'https://images.unsplash.com/photo-1511795409834-ef04bbd61622?auto=format&fit=crop&w=800&q=80',
-    desc: 'Traditional milk-boiling vessels, brass uruli, payasam pots, and sanitized serving utensils for sacred rituals.',
+    desc: 'Traditional sanitized cooking and serving utensils selected for sacred rituals and home celebrations.',
     highlight: 'Traditional Sacred Sets',
   },
 ];
@@ -113,6 +109,7 @@ export default function Home() {
   const [currentSlide, setCurrentSlide] = useState(0);
   const [trackPhone, setTrackPhone] = useState('');
   const [inventory, setInventory] = useState([]);
+  const [eventSets, setEventSets] = useState(OCCASIONS);
   const [shop, setShop] = useState({
     name: 'Amman Vessels Rental Shop',
     phone: '+91 9443401815',
@@ -160,11 +157,43 @@ export default function Home() {
         if (res.data?.data) setShop(res.data.data);
       })
       .catch(() => {});
+
+    getPublicEventSets()
+      .then((res) => {
+        if (res.data?.data && res.data.data.length > 0) {
+          setEventSets(res.data.data);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const filteredItems = inventory.filter((item) => {
-    return item.name.toLowerCase().includes(search.toLowerCase());
+    const matchesSearch = item.name.toLowerCase().includes(search.toLowerCase());
+    const matchesCategory =
+      activeCategory === 'All' || getItemGroupKey(item.name) === activeCategory;
+    return matchesSearch && matchesCategory;
   });
+
+  // Group real inventory items by category so no unstocked items are ever advertised
+  const groupedInventory = {
+    Aluminium: inventory.filter((i) => getItemGroupKey(i.name) === 'Aluminium'),
+    Steel: inventory.filter((i) => getItemGroupKey(i.name) === 'Steel'),
+    Brass: inventory.filter((i) => getItemGroupKey(i.name) === 'Brass'),
+    Equipment: inventory.filter((i) => getItemGroupKey(i.name) === 'Equipment'),
+  };
+
+  const tickerItems =
+    inventory.length > 0
+      ? inventory.slice(0, 18).map((item) => `🍲 ${item.name}`)
+      : DEFAULT_TICKER_ITEMS;
+
+  const slideFeaturedItems =
+    inventory.length > 0
+      ? inventory
+          .slice((currentSlide * 3) % inventory.length, ((currentSlide * 3) % inventory.length) + 3)
+          .map((i) => i.name)
+          .join(' • ')
+      : '';
 
   return (
     <div className="space-y-20 pb-16 overflow-hidden">
@@ -215,11 +244,13 @@ export default function Home() {
               {HERO_SLIDES[currentSlide].subtitle}
             </p>
 
-            {/* Quick Vessel Specs */}
-            <div className="inline-block px-4 py-2 rounded-2xl bg-slate-900/70 border border-white/15 backdrop-blur-md text-xs sm:text-sm text-slate-200">
-              <span className="text-amber-400 font-bold">Featured Essentials:</span>{' '}
-              {HERO_SLIDES[currentSlide].vessels}
-            </div>
+            {/* Quick Vessel Specs (from live inventory only) */}
+            {slideFeaturedItems && (
+              <div className="inline-block px-4 py-2 rounded-2xl bg-slate-900/70 border border-white/15 backdrop-blur-md text-xs sm:text-sm text-slate-200">
+                <span className="text-amber-400 font-bold">In Our Inventory:</span>{' '}
+                {slideFeaturedItems}
+              </div>
+            )}
 
             {/* CTAs */}
             <div className="flex flex-col sm:flex-row items-center gap-3.5 pt-2">
@@ -309,10 +340,10 @@ export default function Home() {
         </div>
       </section>
 
-      {/* ── INFINITE SLIDING MARQUEE TICKER ── */}
+      {/* ── INFINITE SLIDING MARQUEE TICKER (LIVE INVENTORY ONLY) ── */}
       <div className="relative overflow-hidden bg-gradient-to-r from-amber-500 via-amber-400 to-amber-500 py-3.5 shadow-lg transform -rotate-1">
         <div className="animate-marquee whitespace-nowrap flex items-center gap-8 font-black text-slate-950 text-sm tracking-wide">
-          {MARQUEE_ITEMS.concat(MARQUEE_ITEMS).map((item, idx) => (
+          {tickerItems.concat(tickerItems).map((item, idx) => (
             <span key={idx} className="flex items-center gap-4">
               <span>{item}</span>
               <span className="w-1.5 h-1.5 rounded-full bg-slate-950/40" />
@@ -321,7 +352,7 @@ export default function Home() {
         </div>
       </div>
 
-      {/* ── TAMIL SLANG & SIGNATURE SPECIALTY SECTION ── */}
+      {/* ── TAMIL SLANG & SIGNATURE SPECIALTY SECTION (LIVE INVENTORY GROUPS) ── */}
       <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold tracking-wider uppercase">
@@ -329,75 +360,91 @@ export default function Home() {
             <span>பாரம்பரிய & நவீன பாத்திரங்கள்</span>
           </div>
           <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            Specialty Vessels in Tamil Tradition
+            Specialty Categories in Our Inventory
           </h2>
           <p className="text-sm sm:text-base text-slate-600 max-w-2xl mx-auto">
-            From the authentic <span className="text-amber-700 font-bold">Satti, Moodi, and Karandi</span> to modern hot buffet boilers — complete cooking and catering infrastructure.
+            Browse our live inventory across <span className="text-amber-700 font-bold">Aluminium, Stainless Steel, Brass, and Event Equipment</span> — every listed vessel is stocked and ready to book.
           </p>
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
           {[
             {
-              title: 'சமையல் சட்டி & தேக்',
-              english: 'Cooking Cauldrons & Degs',
-              desc: 'Heavy-gauge Biryani Dum Degs (10kg to 100kg), Kedaari, Uruli, Vada Chatti, and large Saadam Anda.',
+              key: 'Aluminium',
+              title: 'அலுமினிய பாத்திரங்கள்',
+              english: 'Aluminium Vessels',
               icon: Soup,
-              tag: 'Cooking Pots',
-              accent: 'border-amber-200'
+              tag: 'Cooking & Boiling',
             },
             {
-              title: 'கரண்டி வகைகள்',
-              english: 'Feast Ladles & Stirrers',
-              desc: 'Extra long-handled Thuzhavu Karandi, Salli Karandi for deep frying, Sambar Thuppi, and Halwa paddles.',
+              key: 'Steel',
+              title: 'எவர்சில்வர் பாத்திரங்கள்',
+              english: 'Stainless Steel Vessels',
               icon: UtensilsCrossed,
-              tag: 'Stirring & Serving',
-              accent: 'border-blue-200'
+              tag: 'Serving & Dining',
             },
             {
-              title: 'மூடி & தட்டுகள்',
-              english: 'Dum Lids & Plates',
-              desc: 'Heavy-gauge Dum Moodi for airtight aroma trapping, Sapphire meals plates, serving trays, and snack bowls.',
+              key: 'Brass',
+              title: 'பித்தளை பாத்திரங்கள்',
+              english: 'Traditional Brass Sets',
               icon: Award,
-              tag: 'Covers & Dining',
-              accent: 'border-emerald-200'
+              tag: 'Traditional & Coffee',
             },
             {
-              title: 'டீ பாய்லர் & கொப்பரை',
-              english: 'Boilers & Food Warmers',
-              desc: 'Commercial Tea/Coffee Boilers (20L to 100L), Idli Kopparai, stainless steel water drums, and chafing dishes.',
+              key: 'Equipment',
+              title: 'அடுப்பு & சாதனங்கள்',
+              english: 'Stoves, Appliances & Gear',
               icon: Coffee,
-              tag: 'Hot Buffets',
-              accent: 'border-purple-200'
-            }
-          ].map((item, idx) => {
-            const Icon = item.icon;
+              tag: 'Event Infrastructure',
+            },
+          ].map((cat) => {
+            const Icon = cat.icon;
+            const catItems = groupedInventory[cat.key] || [];
             return (
-              <div
-                key={idx}
+              <a
+                key={cat.key}
+                href="#catalogue"
+                onClick={() => setActiveCategory(cat.key)}
                 className="group p-6 rounded-3xl bg-white border border-slate-200/90 hover:border-amber-400 shadow-md hover:shadow-xl transition-all duration-300 hover:-translate-y-1.5 flex flex-col justify-between"
               >
                 <div className="space-y-4">
-                  <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all duration-300">
-                    <Icon className="w-7 h-7" />
+                  <div className="flex items-center justify-between">
+                    <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-600 group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white transition-all duration-300">
+                      <Icon className="w-7 h-7" />
+                    </div>
+                    <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
+                      {catItems.length} Items
+                    </span>
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-bold tracking-wider text-amber-700">
-                      {item.tag}
+                      {cat.tag}
                     </span>
                     <h3 className="text-xl font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
-                      {item.title}
+                      {cat.title}
                     </h3>
-                    <p className="text-xs text-slate-500 font-medium">{item.english}</p>
+                    <p className="text-xs text-slate-500 font-medium">{cat.english}</p>
                   </div>
-                  <p className="text-xs text-slate-600 leading-relaxed">{item.desc}</p>
+                  <div className="text-xs text-slate-600 leading-relaxed space-y-1">
+                    {catItems.length > 0 ? (
+                      <p>
+                        {catItems
+                          .slice(0, 4)
+                          .map((i) => i.name)
+                          .join(' • ')}
+                        {catItems.length > 4 ? ` • +${catItems.length - 4} more` : ''}
+                      </p>
+                    ) : (
+                      <p>View available items in our live catalogue.</p>
+                    )}
+                  </div>
                 </div>
 
                 <div className="pt-4 mt-4 border-t border-slate-100 flex items-center justify-between text-xs font-bold text-amber-700">
-                  <span>Available for Rent</span>
+                  <span>View in Catalogue</span>
                   <span className="group-hover:translate-x-1 transition-transform">➔</span>
                 </div>
-              </div>
+              </a>
             );
           })}
         </div>
@@ -429,16 +476,19 @@ export default function Home() {
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {OCCASIONS.map((occ, idx) => (
+          {eventSets.map((occ, idx) => (
             <div
-              key={idx}
+              key={occ._id || idx}
               className="group relative rounded-3xl overflow-hidden bg-white border border-slate-200/90 hover:border-amber-400 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col justify-between hover:-translate-y-1"
             >
               {/* Image with zoom effect */}
-              <div className="relative h-48 overflow-hidden">
+              <div className="relative h-48 overflow-hidden bg-gradient-to-br from-slate-800 to-slate-900">
                 <img
-                  src={occ.image}
+                  src={occ.image || 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80'}
                   alt={occ.title}
+                  onError={(e) => {
+                    e.currentTarget.src = 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=800&q=80';
+                  }}
                   className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-700 ease-out"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950/60 via-slate-950/20 to-transparent" />
@@ -453,13 +503,38 @@ export default function Home() {
                   <h3 className="text-lg font-bold text-slate-900 group-hover:text-amber-700 transition-colors">
                     {occ.title}
                   </h3>
-                  <p className="text-xs text-amber-700 font-semibold mb-2">{occ.tamil}</p>
+                  {occ.tamil && (
+                    <p className="text-xs text-amber-700 font-semibold mb-2">{occ.tamil}</p>
+                  )}
                   <p className="text-xs text-slate-600 leading-relaxed">{occ.desc}</p>
+
+                  {occ.items && occ.items.length > 0 && (
+                    <div className="mt-3 pt-2.5 border-t border-slate-100 space-y-1">
+                      <span className="text-[10px] font-black uppercase tracking-wider text-emerald-700 block">
+                        Includes {occ.items.length} {occ.items.length === 1 ? 'Vessel' : 'Vessels'}:
+                      </span>
+                      <div className="flex flex-wrap gap-1">
+                        {occ.items.slice(0, 3).map((it, i) => (
+                          <span
+                            key={i}
+                            className="text-[10px] px-2 py-0.5 rounded-md bg-amber-50 text-amber-900 border border-amber-200 font-semibold"
+                          >
+                            {it.itemName} × {it.quantity}
+                          </span>
+                        ))}
+                        {occ.items.length > 3 && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md bg-slate-100 text-slate-600 font-bold">
+                            +{occ.items.length - 3} more
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 <div className="pt-3 border-t border-slate-100">
                   <Link
-                    to="/book"
+                    to={occ._id ? `/book?eventSet=${occ._id}` : '/book'}
                     className="w-full py-2.5 rounded-xl bg-slate-100 hover:bg-amber-500 hover:text-white text-slate-800 text-xs font-bold transition-all flex items-center justify-center gap-1.5 shadow-sm"
                   >
                     <span>Reserve Event Set</span>
@@ -473,7 +548,7 @@ export default function Home() {
       </section>
 
       {/* ── VESSEL CATALOGUE & SEARCH SECTION (NO PRICE, NO STOCK) ── */}
-      <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-8">
+      <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-8 rounded-3xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-200/80 shadow-md">
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
@@ -494,18 +569,38 @@ export default function Home() {
                 type="text"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                placeholder="Search Satti, Karandi, Boiler, Moodi..."
+                placeholder="Search vessels in our inventory..."
                 className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white border border-slate-300 text-slate-900 placeholder-slate-400 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 shadow-sm transition-all"
               />
             </div>
           </div>
         </div>
 
+        {/* Category Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          {['All', 'Aluminium', 'Steel', 'Brass', 'Equipment'].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setActiveCategory(cat)}
+              className={`px-4 py-2 rounded-xl text-xs font-bold transition-all border ${
+                activeCategory === cat
+                  ? 'bg-slate-900 text-amber-300 border-slate-900 shadow-sm'
+                  : 'bg-white text-slate-600 border-slate-200 hover:border-amber-300 hover:text-slate-900'
+              }`}
+            >
+              {cat === 'All'
+                ? `All (${inventory.length})`
+                : `${cat} (${(groupedInventory[cat] || []).length})`}
+            </button>
+          ))}
+        </div>
+
         {filteredItems.length === 0 ? (
           <div className="bg-white rounded-3xl p-12 text-center text-slate-500 border border-slate-200 shadow-sm">
             <ChefHat className="w-12 h-12 text-slate-400 mx-auto mb-3" />
             <p className="text-base font-semibold text-slate-800">No vessels found matching your search</p>
-            <p className="text-xs text-slate-500 mt-1">Try searching for Satti, Karandi, Boiler or Plates</p>
+            <p className="text-xs text-slate-500 mt-1">Try clearing your search or switching category tabs</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-4">
@@ -576,7 +671,7 @@ export default function Home() {
               step: '02',
               title: 'Choose Vessels',
               tamil: 'பாத்திரங்கள் தேர்வு',
-              desc: 'Select exact counts of Satti, Karandi, Moodi, Boilers, and plates.',
+              desc: 'Select exact counts from our live cooking, serving, and event inventory.',
             },
             {
               step: '03',
@@ -660,7 +755,7 @@ export default function Home() {
                 <span className="font-black text-lg text-slate-900">{shop.name}</span>
               </div>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Devakottai’s premier event and wedding vessels rental center. Supplying heavy-gauge Satti, Moodi, Karandi, Boilers, and dining plate sets.
+                Devakottai’s premier event and wedding vessels rental center. Supplying quality Aluminium, Stainless Steel, Brass vessels, stoves, and event equipment.
               </p>
               <p className="text-xs text-amber-800 font-semibold">
                 சுபகாரியங்களுக்கு தேவையான அனைத்து வாடகை பாத்திரங்களும் சிறந்த முறையில் கிடைக்கும்.

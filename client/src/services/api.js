@@ -42,6 +42,17 @@ export const updateUpiSetting = (id, data) => API.put(`/upi-settings/${id}`, dat
 export const activateUpiSetting = (id) => API.patch(`/upi-settings/${id}/activate`);
 export const deleteUpiSetting = (id) => API.delete(`/upi-settings/${id}`);
 
+// Event Sets (Public + Admin CRUD)
+export const getPublicEventSets = () => API.get('/event-sets');
+export const getPublicEventSetById = (id) => API.get(`/event-sets/${id}`);
+export const getAdminEventSets = () => API.get('/event-sets/admin/all');
+export const createEventSet = (data) => API.post('/event-sets', data);
+export const updateEventSet = (id, data) => API.put(`/event-sets/${id}`, data);
+export const deleteEventSet = (id) => API.delete(`/event-sets/${id}`);
+export const addEventSetItem = (id, data) => API.post(`/event-sets/${id}/items`, data);
+export const updateEventSetItem = (id, itemRowId, data) => API.put(`/event-sets/${id}/items/${itemRowId}`, data);
+export const deleteEventSetItem = (id, itemRowId) => API.delete(`/event-sets/${id}/items/${itemRowId}`);
+
 // PDF
 export const downloadPDF = (bookingId, token) => {
   const base = `${API.defaults.baseURL}/pdf/download/${bookingId}`;
