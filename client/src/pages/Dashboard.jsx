@@ -31,9 +31,14 @@ import {
   PlusCircle,
   IndianRupee,
   Activity,
-  QrCode
+  QrCode,
+  Bell,
+  Send,
+  CheckCheck
 } from 'lucide-react';
-import { getDashboardStats, getDateUtilization } from '../services/api';
+import { toast } from 'react-toastify';
+import { getDashboardStats, getDateUtilization, sendTestTelegram } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 ChartJS.register(
   CategoryScale,
@@ -50,9 +55,23 @@ ChartJS.register(
 
 export default function Dashboard() {
   const { t } = useTranslation();
+  const { alerts, markAllRead, refreshAlerts } = useAuth();
   const [stats, setStats] = useState(null);
   const [utilization, setUtilization] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [testingTelegram, setTestingTelegram] = useState(false);
+
+  const handleTestTelegram = async () => {
+    setTestingTelegram(true);
+    try {
+      const res = await sendTestTelegram();
+      toast.success(res.data?.message || 'Test Telegram alert sent!');
+    } catch (err) {
+      toast.error(err.response?.data?.message || 'Failed to send test Telegram alert');
+    } finally {
+      setTestingTelegram(false);
+    }
+  };
 
   useEffect(() => {
     (async () => {
@@ -269,6 +288,88 @@ export default function Dashboard() {
             <QrCode className="w-4 h-4 shrink-0 text-amber-600" />
             <span className="truncate">Advance UPI / QR</span>
           </Link>
+        </div>
+      </div>
+
+      {/* ── LIVE BOOKING ALERTS & TELEGRAM STATUS BANNER ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div className="lg:col-span-8 p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-start gap-3">
+            <div
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                (alerts?.unseenCount || 0) > 0 || (alerts?.pendingUpiCount || 0) > 0
+                  ? 'bg-rose-100 text-rose-600'
+                  : 'bg-emerald-50 text-emerald-600'
+              }`}
+            >
+              <Bell className="w-5 h-5" />
+            </div>
+            <div className="space-y-1">
+              <div className="flex items-center gap-2 flex-wrap">
+                <h2 className="text-sm font-black text-slate-900">Booking & Payment Alerts</h2>
+                {(alerts?.unseenCount || 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">
+                    {alerts.unseenCount} New Unread
+                  </span>
+                )}
+                {(alerts?.pendingUpiCount || 0) > 0 && (
+                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-900 border border-amber-300">
+                    {alerts.pendingUpiCount} UPI Awaiting Approval
+                  </span>
+                )}
+              </div>
+              <p className="text-xs text-slate-500">
+                {(alerts?.unseenCount || 0) > 0
+                  ? `Latest: ${alerts.latestUnseen?.[0]?.bookingNumber || ''} • ${alerts.latestUnseen?.[0]?.customerName || ''}`
+                  : 'All customer bookings have been reviewed.'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {(alerts?.unseenCount || 0) > 0 && (
+              <button
+                type="button"
+                onClick={markAllRead}
+                className="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold flex items-center gap-1.5 transition-colors"
+              >
+                <CheckCheck className="w-3.5 h-3.5 text-emerald-600" />
+                <span>Mark All Read</span>
+              </button>
+            )}
+            <Link
+              to="/bookings"
+              onClick={refreshAlerts}
+              className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 text-xs font-bold transition-colors"
+            >
+              Review Bookings ➔
+            </Link>
+          </div>
+        </div>
+
+        {/* Telegram Status & Test Alert */}
+        <div className="lg:col-span-4 p-4 sm:p-5 rounded-2xl sm:rounded-3xl bg-white border border-slate-200/90 shadow-sm flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-slate-400 block">
+              Telegram Phone Alerts
+            </span>
+            <p className="text-xs font-black mt-0.5 truncate">
+              {alerts?.telegramConfigured ? (
+                <span className="text-emerald-700">✅ Connected & Active</span>
+              ) : (
+                <span className="text-amber-700">⚠️ Env Vars Not Set</span>
+              )}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleTestTelegram}
+            disabled={testingTelegram}
+            className="px-3.5 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-800 border border-sky-200 text-xs font-bold flex items-center gap-1.5 shrink-0 disabled:opacity-50 transition-all active:scale-95"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>{testingTelegram ? 'Sending...' : 'Test Alert'}</span>
+          </button>
         </div>
       </div>
 

@@ -57,7 +57,8 @@ function Navbar() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
-  const { isAdmin, logout } = useAuth();
+  const { isAdmin, logout, alerts } = useAuth();
+  const bookingBadge = isAdmin ? (alerts?.unseenCount || 0) + (alerts?.pendingUpiCount || 0) : 0;
 
   useEffect(() => {
     setOpen(false);
@@ -132,6 +133,11 @@ function Navbar() {
                 >
                   <Icon className="w-4 h-4" />
                   <span>{l.label}</span>
+                  {l.to === '/bookings' && bookingBadge > 0 && (
+                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white leading-none shadow-sm animate-pulse">
+                      {bookingBadge}
+                    </span>
+                  )}
                 </NavLink>
               );
             })}
@@ -201,6 +207,11 @@ function Navbar() {
                 >
                   <Icon className="w-5 h-5" />
                   <span>{l.label}</span>
+                  {l.to === '/bookings' && bookingBadge > 0 && (
+                    <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">
+                      {bookingBadge}
+                    </span>
+                  )}
                 </NavLink>
               );
             })}
@@ -224,8 +235,9 @@ function Navbar() {
 function BottomTabs() {
   const { t } = useTranslation();
   const location = useLocation();
-  const { isAdmin } = useAuth();
+  const { isAdmin, alerts } = useAuth();
   const links = NAV_LINKS(t, isAdmin);
+  const bookingBadge = isAdmin ? (alerts?.unseenCount || 0) + (alerts?.pendingUpiCount || 0) : 0;
 
   if (location.pathname.includes('/print')) return null;
 
@@ -246,7 +258,14 @@ function BottomTabs() {
                 isActive ? 'text-amber-600 font-bold' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
-              <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 stroke-[2.5]' : ''}`} />
+              <div className="relative">
+                <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 stroke-[2.5]' : ''}`} />
+                {l.to === '/bookings' && bookingBadge > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-600 text-white leading-none">
+                    {bookingBadge}
+                  </span>
+                )}
+              </div>
               <span className="text-[10px] leading-tight text-center">{l.label}</span>
               {isActive && (
                 <span className="absolute bottom-1 w-6 h-1 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]" />

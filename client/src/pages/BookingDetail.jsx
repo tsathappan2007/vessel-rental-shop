@@ -30,6 +30,7 @@ import {
   downloadPDF,
   verifyAdvancePayment,
 } from '../services/api';
+import { useAuth } from '../context/AuthContext';
 
 const STATUS_CONFIG = {
   Booked: {
@@ -272,6 +273,7 @@ export default function BookingDetail() {
   const { t } = useTranslation();
   const { id } = useParams();
   const navigate = useNavigate();
+  const { refreshAlerts } = useAuth();
 
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -292,6 +294,7 @@ export default function BookingDetail() {
         }))
       );
       setNewStatus(b.status);
+      refreshAlerts();
     } catch {
       toast.error(t('error_occurred'));
     } finally {

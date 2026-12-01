@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Booking = require('../models/Booking.model');
 const Inventory = require('../models/Inventory.model');
 const { signReceiptToken } = require('../middleware/auth');
+const { sendNewBookingAlert } = require('../utils/telegramNotifier');
 
 // Helper: Escape regex special characters to prevent ReDoS
 function escapeRegex(text) {
@@ -99,7 +100,11 @@ exports.getBookingById = async (req, res) => {
     if (!isValidObjectId(req.params.id)) {
       return res.status(400).json({ success: false, message: 'Invalid booking ID' });
     }
-    const booking = await Booking.findById(req.params.id)
+    const booking = await Booking.findByIdAndUpdate(
+      req.params.id,
+      { $set: { isAdminSeen: true } },
+      { new: true }
+    )
       .populate('items.itemId', 'name category totalStock')
       .lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -111,6 +116,19 @@ exports.getBookingById = async (req, res) => {
         receiptToken: signReceiptToken(booking._id),
       },
     });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+// PUT mark all unseen bookings as read (Admin only)
+exports.markAllBookingsSeen = async (req, res) => {
+  try {
+    const result = await Booking.updateMany(
+      { isAdminSeen: { $ne: true } },
+      { $set: { isAdminSeen: true } }
+    );
+    res.json({ success: true, modifiedCount: result.modifiedCount || 0 });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
@@ -398,9 +416,15 @@ exports.createBooking = async (req, res) => {
       receivedAmount: finalReceived,
       notes: safeNotes,
       shortageItems,
+      isAdminSeen: Boolean(isAdmin),
     });
 
     await booking.save();
+
+    // Non-blocking Telegram notification for both Customer and Admin-created bookings
+    sendNewBookingAlert(booking, { createdByAdmin: Boolean(isAdmin) }).catch((err) => {
+      console.error('Telegram booking alert failed:', err.message);
+    });
 
     const responseData = booking.toObject();
     if (!isAdmin) {

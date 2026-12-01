@@ -6,6 +6,8 @@ const { getActiveUpiConfig } = require('../controllers/upiSetting.controller');
 
 router.get('/stats', authMiddleware, controller.getDashboardStats);
 router.get('/utilization', authMiddleware, controller.getDateUtilization);
+router.get('/alerts', authMiddleware, controller.getAdminAlerts);
+router.post('/test-telegram', authMiddleware, controller.sendTestTelegram);
 
 router.get('/shop-info', async (req, res) => {
   try {

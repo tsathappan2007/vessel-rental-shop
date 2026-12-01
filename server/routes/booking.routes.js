@@ -28,6 +28,7 @@ router.post('/', optionalAuth, createBookingLimiter, controller.createBooking);
 
 // Protected Admin routes
 router.post('/check-availability', authMiddleware, controller.checkAvailability);
+router.put('/mark-seen', authMiddleware, controller.markAllBookingsSeen);
 router.get('/', authMiddleware, controller.getAllBookings);
 router.get('/:id', authMiddleware, controller.getBookingById);
 router.put('/:id', authMiddleware, controller.updateBooking);

@@ -1,6 +1,7 @@
 const Booking = require('../models/Booking.model');
 const Inventory = require('../models/Inventory.model');
 const { getAvailabilityForRange } = require('./booking.controller');
+const { isTelegramConfigured, sendTelegramMessage, escapeHtml } = require('../utils/telegramNotifier');
 
 exports.getDashboardStats = async (req, res) => {
   try {
@@ -138,6 +139,61 @@ exports.getDateUtilization = async (req, res) => {
     }));
 
     res.json({ success: true, data: utilization });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.getAdminAlerts = async (req, res) => {
+  try {
+    const [unseenCount, pendingUpiCount, latestUnseen] = await Promise.all([
+      Booking.countDocuments({ isAdminSeen: false }),
+      Booking.countDocuments({ advancePaymentStatus: 'Pending Verification' }),
+      Booking.find({ isAdminSeen: false })
+        .select('bookingNumber customerName phone eventDate totalAmount advancePaymentStatus submittedAdvanceAmount createdAt')
+        .sort({ createdAt: -1 })
+        .limit(5)
+        .lean(),
+    ]);
+
+    res.json({
+      success: true,
+      data: {
+        unseenCount,
+        pendingUpiCount,
+        telegramConfigured: isTelegramConfigured(),
+        latestUnseen,
+      },
+    });
+  } catch (error) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+};
+
+exports.sendTestTelegram = async (req, res) => {
+  try {
+    if (!isTelegramConfigured()) {
+      return res.status(400).json({
+        success: false,
+        message: 'TELEGRAM_BOT_TOKEN or TELEGRAM_CHAT_ID is not configured on the server.',
+      });
+    }
+
+    const result = await sendTelegramMessage(
+      `✅ <b>Test Alert Connected!</b>\nYour <b>${escapeHtml(process.env.SHOP_NAME || 'Amman Vessels Rental Shop')}</b> booking alerts are working properly.`
+    );
+
+    if (!result.sent) {
+      return res.status(502).json({
+        success: false,
+        message: result.error || 'Failed to deliver Telegram message. Check bot token and chat ID.',
+      });
+    }
+
+    res.json({
+      success: true,
+      message: `Test Telegram alert delivered to ${result.succeeded} recipient(s)!`,
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

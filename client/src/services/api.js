@@ -34,6 +34,9 @@ export const updateReturn = (id, data) => API.put(`/bookings/${id}/return`, data
 export const getDashboardStats = () => API.get('/dashboard/stats');
 export const getDateUtilization = (params) => API.get('/dashboard/utilization', { params });
 export const getShopInfo = () => API.get('/dashboard/shop-info');
+export const getAdminAlerts = () => API.get('/dashboard/alerts');
+export const sendTestTelegram = () => API.post('/dashboard/test-telegram');
+export const markAllBookingsSeen = () => API.put('/bookings/mark-seen');
 
 // UPI Advance Settings (Admin CRUD)
 export const getUpiSettings = () => API.get('/upi-settings');

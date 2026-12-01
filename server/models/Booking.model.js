@@ -121,6 +121,10 @@ const bookingSchema = new mongoose.Schema(
       enum: ['Cash', 'UPI', 'None'],
       default: 'None',
     },
+    isAdminSeen: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );
@@ -181,5 +185,6 @@ bookingSchema.index({ eventDate: 1, returnDate: 1 });
 bookingSchema.index({ status: 1 });
 bookingSchema.index({ bookingNumber: 1 });
 bookingSchema.index({ phone: 1 });
+bookingSchema.index({ isAdminSeen: 1 });
 
 module.exports = mongoose.model('Booking', bookingSchema);
