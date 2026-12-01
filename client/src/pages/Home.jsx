@@ -210,11 +210,11 @@ export default function Home() {
             <img
               src={slide.image}
               alt={slide.title}
-              className="w-full h-full object-cover object-center filter brightness-[0.42] contrast-105 transition-transform duration-10000 ease-out"
+              className="w-full h-full object-cover object-center filter brightness-[0.88] contrast-105 transition-transform duration-10000 ease-out"
             />
-            {/* Gradient Overlays */}
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/40 to-slate-950/70" />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/50 to-transparent" />
+            {/* Light Gradient Overlays for readability without darkening the photo */}
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/55 via-transparent to-slate-950/25" />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/55 via-slate-950/20 to-transparent" />
           </div>
         ))}
 
@@ -222,15 +222,15 @@ export default function Home() {
         <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-16 text-center sm:text-left flex flex-col justify-center min-h-[580px]">
           <div className="space-y-6">
             {/* Top Pill */}
-            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 text-xs sm:text-sm font-semibold text-amber-300 shadow-lg">
+            <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/50 backdrop-blur-xl border border-white/25 text-xs sm:text-sm font-semibold text-amber-300 shadow-lg">
               <Sparkles className="w-4 h-4 text-amber-400 animate-pulse" />
               <span>{HERO_SLIDES[currentSlide].badge}</span>
               <span className="text-white/40">•</span>
-              <span className="text-slate-200">Devakottai</span>
+              <span className="text-slate-100">Devakottai</span>
             </div>
 
             {/* Headline */}
-            <div className="space-y-2">
+            <div className="space-y-2 drop-shadow-[0_2px_10px_rgba(0,0,0,0.65)]">
               <h1 className="text-3xl sm:text-5xl lg:text-6xl font-black text-white tracking-tight leading-tight">
                 {HERO_SLIDES[currentSlide].title}
               </h1>
@@ -240,7 +240,7 @@ export default function Home() {
             </div>
 
             {/* Subtitle */}
-            <p className="text-sm sm:text-lg text-slate-300 max-w-2xl leading-relaxed">
+            <p className="text-sm sm:text-lg text-slate-100 max-w-2xl leading-relaxed drop-shadow-[0_1px_6px_rgba(0,0,0,0.75)]">
               {HERO_SLIDES[currentSlide].subtitle}
             </p>
 
