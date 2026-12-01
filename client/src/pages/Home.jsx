@@ -25,31 +25,31 @@ import {
 } from 'lucide-react';
 import { getInventory, getShopInfo, getPublicEventSets } from '../services/api';
 
-// Curated high-res imagery for the sliding hero carousel & celebrations
+// Local high-res imagery for the sliding hero carousel & celebrations
 const HERO_SLIDES = [
   {
-    image: 'https://images.unsplash.com/photo-1563379091339-03b21ab4a4f8?auto=format&fit=crop&w=1600&q=85',
+    image: '/banners/banner-feast.jpg',
     title: 'Grand Feast Cooking Vessels',
     tamilTitle: 'பாரம்பரிய சமையல் மற்றும் விருந்து பாத்திரங்கள்',
     subtitle: 'Heavy-duty aluminium, brass & stainless steel vessels engineered for massive wedding feasts & family celebrations.',
     badge: 'WEDDINGS & RECEPTIONS',
   },
   {
-    image: 'https://images.unsplash.com/photo-1519741497674-611481863552?auto=format&fit=crop&w=1600&q=85',
+    image: '/banners/banner-festival.jpg',
     title: 'Festivals & Annadhanam Essentials',
     tamilTitle: 'கோவில் திருவிழா & அன்னதான பாத்திரங்கள்',
     subtitle: 'Extra-large capacity cooking vessels, serving sets, and event equipment tailored for non-stop community feeding.',
     badge: 'TEMPLE FESTIVALS & ANNADHANAM',
   },
   {
-    image: 'https://images.unsplash.com/photo-1610057099443-fde8c4d50f91?auto=format&fit=crop&w=1600&q=85',
+    image: '/banners/banner-serving.jpg',
     title: 'Pristine Polished Serving Sets',
     tamilTitle: 'பளபளக்கும் பரிமாறும் பாத்திரங்கள் & கரண்டிகள்',
     subtitle: 'Thoroughly sanitized and mirror-polished serving vessels, buckets, ladles, and dining collections.',
     badge: 'HYGIENICALLY SANITIZED',
   },
   {
-    image: 'https://images.unsplash.com/photo-1589301760014-d929f3979dbc?auto=format&fit=crop&w=1600&q=85',
+    image: '/banners/banner-equipment.jpg',
     title: 'Stoves, Appliances & Event Gear',
     tamilTitle: 'அடுப்புகள், மின்சாதனங்கள் & நிகழ்வு உபகரணங்கள்',
     subtitle: 'Commercial cooking stoves, kitchen appliances, seating, and utility essentials ready for your celebration.',
