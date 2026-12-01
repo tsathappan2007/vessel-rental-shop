@@ -14,6 +14,7 @@ const bookingRoutes = require('./routes/booking.routes');
 const dashboardRoutes = require('./routes/dashboard.routes');
 const pdfRoutes = require('./routes/pdf.routes');
 const authRoutes = require('./routes/auth.routes');
+const upiSettingRoutes = require('./routes/upiSetting.routes');
 
 // Validate critical environment variables at startup
 try {
@@ -72,6 +73,7 @@ app.use(
 );
 
 app.use(cookieParser());
+app.use('/api/upi-settings', express.json({ limit: '500kb' }));
 app.use(express.json({ limit: '100kb' }));
 app.use(sanitizeInput);
 
@@ -90,6 +92,7 @@ app.use('/api/inventory', inventoryRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/pdf', pdfRoutes);
+app.use('/api/upi-settings', upiSettingRoutes);
 
 app.get('/health', (req, res) => res.json({ status: 'OK', time: new Date() }));
 

@@ -21,9 +21,11 @@ import {
   Tag,
   ArrowRight,
   ExternalLink,
-  ChefHat
+  ChefHat,
+  Copy
 } from 'lucide-react';
 import { getInventory, createBooking, getShopInfo } from '../services/api';
+import LocalQrCode from '../components/LocalQrCode';
 
 const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Housewarming / Pooja', 'Corporate / Catering', 'Other'];
 
@@ -58,7 +60,13 @@ export default function CustomerBooking() {
   useEffect(() => {
     getShopInfo()
       .then((r) => {
-        if (r.data?.data) setShop(r.data.data);
+        const info = r.data?.data;
+        if (info) {
+          setShop(info);
+          if (info.defaultAdvanceAmount !== undefined) {
+            setAdvanceAmount(String(info.defaultAdvanceAmount));
+          }
+        }
       })
       .catch(() => {});
 
@@ -90,14 +98,10 @@ export default function CustomerBooking() {
   const numericAdvance = paymentMode === 'UPI' ? Math.max(0, Number(advanceAmount) || 0) : 0;
   const estBalance = Math.max(0, grandTotal - numericAdvance);
 
-  // Construct standard UPI intent link & QR code
+  // Construct standard UPI intent link
   const upiPayUrl = `upi://pay?pa=${encodeURIComponent(shop.upiId || '9443401815@upi')}&pn=${encodeURIComponent(
-    shop.name || 'Amman Vessels'
+    shop.upiPayeeName || shop.name || 'Amman Vessels'
   )}&am=${numericAdvance}&cu=INR&tn=${encodeURIComponent('Vessel Rental Advance')}`;
-
-  const qrImageUrl = `https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=${encodeURIComponent(
-    upiPayUrl
-  )}`;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -493,13 +497,21 @@ export default function CustomerBooking() {
           {paymentMode === 'UPI' && (
             <div className="p-6 rounded-2xl bg-amber-50/50 border border-amber-200 space-y-6">
               <div className="flex flex-col md:flex-row items-center gap-6">
-                {/* Dynamic QR Code */}
+                {/* Dynamic or Custom QR Code */}
                 <div className="bg-white p-3 rounded-2xl border border-amber-200 shadow-md text-center flex-shrink-0">
-                  <img
-                    src={qrImageUrl}
-                    alt="Shop UPI QR Code"
-                    className="w-36 h-36 sm:w-40 sm:h-40 object-contain mx-auto rounded-lg"
-                  />
+                  {shop.upiQrImage ? (
+                    <img
+                      src={shop.upiQrImage}
+                      alt="Shop UPI QR Code"
+                      className="w-36 h-36 sm:w-40 sm:h-40 object-contain mx-auto rounded-lg"
+                    />
+                  ) : (
+                    <LocalQrCode
+                      value={upiPayUrl}
+                      alt="Shop UPI QR Code"
+                      className="w-36 h-36 sm:w-40 sm:h-40 object-contain mx-auto rounded-lg"
+                    />
+                  )}
                   <p className="text-[10px] font-bold text-slate-500 mt-2 uppercase tracking-wider">
                     Scan with any UPI App
                   </p>
@@ -515,6 +527,17 @@ export default function CustomerBooking() {
                       <code className="text-base sm:text-lg font-black text-slate-900 bg-white px-3 py-1 rounded-xl border border-slate-200">
                         {shop.upiId || '9443401815@upi'}
                       </code>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          navigator.clipboard?.writeText(shop.upiId || '9443401815@upi');
+                          toast.info('UPI ID copied!');
+                        }}
+                        className="p-2 rounded-xl bg-white hover:bg-amber-100 border border-slate-200 text-slate-600 hover:text-amber-800 transition-colors"
+                        title="Copy UPI ID"
+                      >
+                        <Copy className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
 

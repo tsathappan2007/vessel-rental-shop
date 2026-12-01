@@ -35,6 +35,13 @@ export const getDashboardStats = () => API.get('/dashboard/stats');
 export const getDateUtilization = (params) => API.get('/dashboard/utilization', { params });
 export const getShopInfo = () => API.get('/dashboard/shop-info');
 
+// UPI Advance Settings (Admin CRUD)
+export const getUpiSettings = () => API.get('/upi-settings');
+export const createUpiSetting = (data) => API.post('/upi-settings', data);
+export const updateUpiSetting = (id, data) => API.put(`/upi-settings/${id}`, data);
+export const activateUpiSetting = (id) => API.patch(`/upi-settings/${id}/activate`);
+export const deleteUpiSetting = (id) => API.delete(`/upi-settings/${id}`);
+
 // PDF
 export const downloadPDF = (bookingId, token) => {
   const base = `${API.defaults.baseURL}/pdf/download/${bookingId}`;

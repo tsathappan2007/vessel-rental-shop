@@ -30,7 +30,8 @@ import {
   Sparkles,
   PlusCircle,
   IndianRupee,
-  Activity
+  Activity,
+  QrCode
 } from 'lucide-react';
 import { getDashboardStats, getDateUtilization } from '../services/api';
 
@@ -228,7 +229,7 @@ export default function Dashboard() {
         </div>
 
         {/* Quick Action Navigation */}
-        <div className="grid grid-cols-3 sm:flex sm:items-center gap-2 w-full sm:w-auto">
+        <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <Link
             to="/bookings/new"
             className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white text-xs font-bold shadow-md shadow-amber-500/20 transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
@@ -251,6 +252,14 @@ export default function Dashboard() {
           >
             <Package className="w-4 h-4 shrink-0" />
             <span className="truncate">{t('nav_inventory')}</span>
+          </Link>
+
+          <Link
+            to="/advance-settings"
+            className="px-2.5 sm:px-4 py-2.5 rounded-xl bg-white hover:bg-amber-50 border border-slate-200 hover:border-amber-300 text-slate-700 hover:text-amber-800 text-xs font-semibold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95 text-center"
+          >
+            <QrCode className="w-4 h-4 shrink-0 text-amber-600" />
+            <span className="truncate">Advance UPI / QR</span>
           </Link>
         </div>
       </div>
