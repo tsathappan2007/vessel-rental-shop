@@ -22,7 +22,8 @@ import {
   ArrowRight,
   ExternalLink,
   ChefHat,
-  Copy
+  Copy,
+  MapPin
 } from 'lucide-react';
 import { getInventory, createBooking, getShopInfo, getPublicEventSetById } from '../services/api';
 import LocalQrCode from '../components/LocalQrCode';
@@ -46,6 +47,8 @@ export default function CustomerBooking() {
   const [form, setForm] = useState({
     customerName: '',
     phone: '',
+    address: '',
+    gmapsLink: '',
     eventDate: '',
     returnDate: '',
     eventType: 'Wedding',
@@ -131,8 +134,17 @@ export default function CustomerBooking() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.customerName.trim() || !form.phone.trim() || !form.eventDate) {
-      toast.warning('Please fill in your name, mobile number, and event date');
+    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate) {
+      toast.warning('Please fill in your name, mobile number, address, and event date');
+      return;
+    }
+    if (form.address.trim().length > 300) {
+      toast.warning('Address must be 300 characters or fewer');
+      return;
+    }
+    const cleanGmaps = form.gmapsLink.trim();
+    if (cleanGmaps && !/^https?:\/\/.{4,}/i.test(cleanGmaps)) {
+      toast.warning('Google Maps link must start with http:// or https://');
       return;
     }
     const cleanPhone = form.phone.replace(/[^0-9]/g, '');
@@ -166,6 +178,8 @@ export default function CustomerBooking() {
     try {
       await createBooking({
         ...form,
+        address: form.address.trim(),
+        gmapsLink: cleanGmaps,
         phone: cleanPhone,
         totalAmount: grandTotal,
         items: validItems,
@@ -333,6 +347,43 @@ export default function CustomerBooking() {
                 placeholder="e.g. Near Kalaiyar Kovil, morning pickup"
                 className="w-full border border-slate-200 rounded-2xl px-3.5 py-3 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800"
               />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Event / Delivery Address / முகவரி *
+              </label>
+              <div className="relative">
+                <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <textarea
+                  name="address"
+                  rows={2}
+                  maxLength={300}
+                  value={form.address}
+                  onChange={setField}
+                  placeholder="Full street address, village/town & landmark / தெரு, ஊர், அடையாளம்"
+                  className="w-full pl-10 pr-4 py-2.5 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Google Maps Location Link (Optional) / கூகுள் மேப்ஸ் இணைப்பு
+              </label>
+              <div className="relative">
+                <ExternalLink className="w-4 h-4 text-slate-400 absolute left-3.5 top-3.5" />
+                <input
+                  type="url"
+                  name="gmapsLink"
+                  maxLength={500}
+                  value={form.gmapsLink}
+                  onChange={setField}
+                  placeholder="https://maps.google.com/... or https://maps.app.goo.gl/..."
+                  className="w-full pl-10 pr-4 py-3 border border-slate-200 rounded-2xl text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 text-slate-800"
+                />
+              </div>
             </div>
           </div>
         </div>

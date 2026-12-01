@@ -18,7 +18,9 @@ import {
   Layers,
   Sparkles,
   RefreshCw,
-  Tag
+  Tag,
+  MapPin,
+  ExternalLink
 } from 'lucide-react';
 import { getInventory, checkAvailability, createBooking } from '../services/api';
 
@@ -31,6 +33,8 @@ export default function NewBooking() {
   const [form, setForm] = useState({
     customerName: '',
     phone: '',
+    address: '',
+    gmapsLink: '',
     eventDate: '',
     returnDate: '',
     eventType: 'Wedding',
@@ -100,8 +104,17 @@ export default function NewBooking() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!form.customerName.trim() || !form.phone.trim() || !form.eventDate) {
-      toast.warning('Please complete all required customer fields');
+    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate) {
+      toast.warning('Please complete all required customer fields including address');
+      return;
+    }
+    if (form.address.trim().length > 300) {
+      toast.warning('Address must be 300 characters or fewer');
+      return;
+    }
+    const cleanGmaps = form.gmapsLink.trim();
+    if (cleanGmaps && !/^https?:\/\/.{4,}/i.test(cleanGmaps)) {
+      toast.warning('Google Maps link must start with http:// or https://');
       return;
     }
     if (form.returnDate && form.returnDate < form.eventDate) {
@@ -122,6 +135,8 @@ export default function NewBooking() {
     try {
       const res = await createBooking({
         ...form,
+        address: form.address.trim(),
+        gmapsLink: cleanGmaps,
         totalAmount: grandTotal,
         items: valid,
       });
@@ -248,6 +263,43 @@ export default function NewBooking() {
                       </option>
                     ))}
                   </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Address <span className="text-rose-500">*</span>
+                </label>
+                <div className="relative">
+                  <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <textarea
+                    name="address"
+                    rows={2}
+                    required
+                    maxLength={300}
+                    value={form.address}
+                    onChange={setField}
+                    placeholder="Street, town / village & landmark"
+                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  Google Maps Link (Optional)
+                </label>
+                <div className="relative">
+                  <ExternalLink className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+                  <input
+                    name="gmapsLink"
+                    type="url"
+                    maxLength={500}
+                    value={form.gmapsLink}
+                    onChange={setField}
+                    placeholder="https://maps.google.com/... or maps.app.goo.gl/..."
+                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                  />
                 </div>
               </div>
             </div>

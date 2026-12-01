@@ -20,7 +20,9 @@ import {
   RefreshCw,
   FileText,
   Tag,
-  ShieldCheck
+  ShieldCheck,
+  MapPin,
+  ExternalLink
 } from 'lucide-react';
 import {
   getBookingById,
@@ -508,6 +510,31 @@ export default function BookingDetail() {
                   })}
                 </p>
               </div>
+
+              {(booking.address || /^https?:\/\//i.test(booking.gmapsLink || '')) && (
+                <div className="col-span-full pt-2.5 mt-0.5 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  {booking.address && (
+                    <div className="min-w-0">
+                      <p className="text-slate-400 font-semibold mb-0.5 flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-amber-600 flex-shrink-0" />
+                        Delivery / Event Address
+                      </p>
+                      <p className="font-bold text-slate-900 break-words">{booking.address}</p>
+                    </div>
+                  )}
+                  {/^https?:\/\//i.test(booking.gmapsLink || '') && (
+                    <a
+                      href={booking.gmapsLink}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-xs transition-colors flex-shrink-0 self-start sm:self-center"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Open Google Maps
+                    </a>
+                  )}
+                </div>
+              )}
             </div>
           </div>
 

@@ -18,7 +18,9 @@ import {
   RefreshCw,
   Soup,
   IndianRupee,
-  Layers
+  Layers,
+  MapPin,
+  ExternalLink
 } from 'lucide-react';
 import { trackBookings, downloadPDF, getShopInfo } from '../services/api';
 
@@ -281,6 +283,35 @@ export default function TrackBooking() {
                           </div>
                         </div>
                       </div>
+
+                      {(booking.address || /^https?:\/\//i.test(booking.gmapsLink || '')) && (
+                        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-2xl bg-slate-50 border border-slate-100">
+                          {booking.address && (
+                            <div className="flex items-start gap-3 min-w-0">
+                              <MapPin className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+                              <div className="min-w-0">
+                                <span className="block text-slate-400 font-semibold text-[10px] uppercase">
+                                  Delivery / Event Address
+                                </span>
+                                <span className="font-bold text-slate-800 text-sm break-words">
+                                  {booking.address}
+                                </span>
+                              </div>
+                            </div>
+                          )}
+                          {/^https?:\/\//i.test(booking.gmapsLink || '') && (
+                            <a
+                              href={booking.gmapsLink}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white hover:bg-amber-50 text-amber-700 border border-amber-200 font-bold text-xs transition-colors flex-shrink-0 self-start sm:self-center"
+                            >
+                              <ExternalLink className="w-3.5 h-3.5" />
+                              Google Maps
+                            </a>
+                          )}
+                        </div>
+                      )}
 
                       {/* Advance Payment Verification Banner */}
                       {booking.advancePaymentStatus === 'Pending Verification' ? (

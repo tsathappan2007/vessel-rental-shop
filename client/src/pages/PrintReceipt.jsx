@@ -183,6 +183,13 @@ export default function PrintReceipt() {
                   : '—'}
               </p>
             </div>
+
+            {booking.address && (
+              <div className="col-span-2 sm:col-span-4 pt-2 border-t border-slate-200">
+                <p className="text-slate-400 font-semibold mb-0.5">Address</p>
+                <p className="font-bold text-slate-900 break-words">{booking.address}</p>
+              </div>
+            )}
           </div>
 
           {/* Items Table */}

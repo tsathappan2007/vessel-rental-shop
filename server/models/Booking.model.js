@@ -50,6 +50,22 @@ const bookingSchema = new mongoose.Schema(
       trim: true,
       maxlength: [20, 'Phone number cannot exceed 20 characters'],
     },
+    address: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [300, 'Address cannot exceed 300 characters'],
+    },
+    gmapsLink: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [500, 'Google Maps link cannot exceed 500 characters'],
+      validate: {
+        validator: (v) => !v || /^https?:\/\/.{4,}/i.test(v),
+        message: 'Google Maps link must start with http:// or https://',
+      },
+    },
     eventDate: {
       type: Date,
       required: [true, 'Event date is required'],

@@ -192,7 +192,21 @@ const generatePDFBuffer = (booking) => {
         { width: 120 }
       );
 
-      y += SCHED_H + 12;
+      y += SCHED_H + 8;
+
+      if (booking.address) {
+        doc.roundedRect(LEFT, y, CONTENT_W, 20, 6).fill('#f8fafc');
+        doc.roundedRect(LEFT, y, CONTENT_W, 20, 6).strokeColor('#e2e8f0').lineWidth(0.6).stroke();
+        doc.fillColor('#64748b').fontSize(7.5);
+        font(true);
+        txt('Address:', LEFT + 10, y + 6);
+        doc.fillColor('#0f172a').fontSize(8);
+        font(false);
+        txt(booking.address, LEFT + 52, y + 6, { width: CONTENT_W - 64 });
+        y += 26;
+      } else {
+        y += 4;
+      }
 
       // ── 4. ITEMS TABLE ──────────────────────────────────────────
       const TBL_COL = {

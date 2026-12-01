@@ -134,6 +134,11 @@ async function sendNewBookingAlert(booking, { createdByAdmin = false } = {}) {
     shortageLine = `\n⚠️ <b>Shortage Notice:</b> ${shortList}`;
   }
 
+  const addressLine = booking.address ? `\n📍 Address: ${escapeHtml(booking.address)}` : '';
+  const gmapsLine =
+    booking.gmapsLink && /^https?:\/\//i.test(booking.gmapsLink)
+      ? `\n🗺 <a href="${escapeHtml(booking.gmapsLink)}">Open Google Maps Location</a>`
+      : '';
   const notesLine = booking.notes ? `\n📝 Notes: ${escapeHtml(booking.notes)}` : '';
   const linkLine = primaryClientUrl
     ? `\n\n🔗 <a href="${escapeHtml(primaryClientUrl)}/bookings/${booking._id}">Open Booking in Admin</a>`
@@ -144,7 +149,7 @@ async function sendNewBookingAlert(booking, { createdByAdmin = false } = {}) {
     `${sourceLabel}`,
     ``,
     `👤 Customer: <b>${escapeHtml(booking.customerName)}</b>`,
-    `📞 Phone: <code>${escapeHtml(booking.phone)}</code>`,
+    `📞 Phone: <code>${escapeHtml(booking.phone)}</code>${addressLine}${gmapsLine}`,
     `🎉 Event: ${escapeHtml(booking.eventType || 'General')} (${formatDateIn(booking.eventDate)})`,
     booking.returnDate ? `↩️ Return: ${formatDateIn(booking.returnDate)}` : null,
     ``,

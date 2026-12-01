@@ -217,6 +217,8 @@ exports.createBooking = async (req, res) => {
     const {
       customerName,
       phone,
+      address,
+      gmapsLink,
       eventDate,
       returnDate,
       eventType,
@@ -233,16 +235,34 @@ exports.createBooking = async (req, res) => {
     if (
       typeof customerName !== 'string' ||
       typeof phone !== 'string' ||
+      typeof address !== 'string' ||
       !customerName.trim() ||
       !phone.trim() ||
+      !address.trim() ||
       !eventDate ||
       !Array.isArray(items) ||
       items.length === 0
     ) {
       return res.status(400).json({
         success: false,
-        message: 'Customer name, phone, event date, and at least one item are required',
+        message: 'Customer name, phone, address, event date, and at least one item are required',
       });
+    }
+
+    if (address.trim().length > 300) {
+      return res.status(400).json({ success: false, message: 'Address cannot exceed 300 characters' });
+    }
+
+    let cleanGmapsLink = '';
+    if (gmapsLink !== undefined && gmapsLink !== null && String(gmapsLink).trim() !== '') {
+      const rawLink = String(gmapsLink).trim();
+      if (rawLink.length > 500 || !/^https?:\/\/.{4,}/i.test(rawLink)) {
+        return res.status(400).json({
+          success: false,
+          message: 'Google Maps link must be a valid http(s):// URL (max 500 chars)',
+        });
+      }
+      cleanGmapsLink = rawLink;
     }
 
     if (customerName.trim().length > 100) {
@@ -403,6 +423,8 @@ exports.createBooking = async (req, res) => {
     const booking = new Booking({
       customerName: customerName.trim(),
       phone: isAdmin ? phone.trim().slice(0, 20) : cleanPhone,
+      address: address.trim().slice(0, 300),
+      gmapsLink: cleanGmapsLink,
       eventDate: parsedEventDate,
       returnDate: returnDate ? new Date(returnDate) : null,
       eventType: safeEventType,
@@ -459,6 +481,8 @@ exports.updateBooking = async (req, res) => {
     const allowedFields = [
       'customerName',
       'phone',
+      'address',
+      'gmapsLink',
       'eventDate',
       'returnDate',
       'eventType',
@@ -608,6 +632,8 @@ exports.trackBookingsByPhone = async (req, res) => {
       bookingNumber: b.bookingNumber,
       customerName: b.customerName,
       phone: b.phone,
+      address: b.address || '',
+      gmapsLink: b.gmapsLink || '',
       eventDate: b.eventDate,
       returnDate: b.returnDate,
       eventType: b.eventType,
