@@ -1,9 +1,13 @@
+const mongoose = require('mongoose');
 const Inventory = require('../models/Inventory.model');
-const Booking = require('../models/Booking.model');
+const { getAvailabilityForRange } = require('./booking.controller');
 
 exports.getAllInventory = async (req, res) => {
   try {
-    const items = await Inventory.find({ isActive: true }).sort({ name: 1 });
+    const isAdmin = req.user && req.user.role === 'admin';
+    // Public callers only receive catalogue fields; internal stock/vendor fields require admin
+    const projection = isAdmin ? '' : 'name pricePerUnit isActive';
+    const items = await Inventory.find({ isActive: true }).select(projection).sort({ name: 1 });
     res.json({ success: true, data: items });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
@@ -12,7 +16,12 @@ exports.getAllInventory = async (req, res) => {
 
 exports.getInventoryById = async (req, res) => {
   try {
-    const item = await Inventory.findById(req.params.id);
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid item ID' });
+    }
+    const isAdmin = req.user && req.user.role === 'admin';
+    const projection = isAdmin ? '' : 'name pricePerUnit isActive';
+    const item = await Inventory.findById(req.params.id).select(projection);
     if (!item) return res.status(404).json({ success: false, message: 'Item not found' });
     res.json({ success: true, data: item });
   } catch (error) {
@@ -22,7 +31,14 @@ exports.getInventoryById = async (req, res) => {
 
 exports.createInventory = async (req, res) => {
   try {
-    const item = new Inventory(req.body);
+    const { name, totalStock, pricePerUnit, alertThreshold, externalVendor } = req.body;
+    const item = new Inventory({
+      name,
+      totalStock,
+      pricePerUnit,
+      alertThreshold,
+      externalVendor,
+    });
     await item.save();
     res.status(201).json({ success: true, data: item });
   } catch (error) {
@@ -32,7 +48,18 @@ exports.createInventory = async (req, res) => {
 
 exports.updateInventory = async (req, res) => {
   try {
-    const item = await Inventory.findByIdAndUpdate(req.params.id, req.body, {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid item ID' });
+    }
+    const allowed = ['name', 'totalStock', 'pricePerUnit', 'alertThreshold', 'externalVendor', 'isActive'];
+    const updates = {};
+    for (const key of allowed) {
+      if (req.body[key] !== undefined) {
+        updates[key] = req.body[key];
+      }
+    }
+
+    const item = await Inventory.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
     });
@@ -45,6 +72,9 @@ exports.updateInventory = async (req, res) => {
 
 exports.deleteInventory = async (req, res) => {
   try {
+    if (!mongoose.Types.ObjectId.isValid(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid item ID' });
+    }
     const item = await Inventory.findByIdAndUpdate(
       req.params.id,
       { isActive: false },
@@ -60,17 +90,22 @@ exports.deleteInventory = async (req, res) => {
 exports.bulkInsert = async (req, res) => {
   try {
     const { items } = req.body;
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return res.status(400).json({ success: false, message: 'Items array is required' });
+    if (!items || !Array.isArray(items) || items.length === 0 || items.length > 500) {
+      return res.status(400).json({ success: false, message: 'Items array (1-500 items) is required' });
     }
-    const result = await Inventory.insertMany(items, { ordered: false });
+    const sanitized = items.map((i) => ({
+      name: i.name,
+      totalStock: i.totalStock,
+      pricePerUnit: i.pricePerUnit,
+      alertThreshold: i.alertThreshold,
+      externalVendor: i.externalVendor,
+    }));
+    const result = await Inventory.insertMany(sanitized, { ordered: false });
     res.status(201).json({ success: true, inserted: result.length, data: result });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
 };
-
-const { getAvailabilityForRange } = require('./booking.controller');
 
 exports.checkStockForDate = async (req, res) => {
   try {

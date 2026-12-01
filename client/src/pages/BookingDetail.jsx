@@ -415,7 +415,7 @@ export default function BookingDetail() {
         {/* Action Controls */}
         <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 w-full sm:w-auto">
           <a
-            href={downloadPDF(booking._id)}
+            href={downloadPDF(booking._id, booking.receiptToken)}
             target="_blank"
             rel="noreferrer"
             className="px-3 sm:px-4 py-2.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 active:scale-95"

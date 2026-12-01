@@ -361,7 +361,7 @@ export default function Bookings() {
                     </Link>
 
                     <a
-                      href={downloadPDF(b._id)}
+                      href={downloadPDF(b._id, b.receiptToken)}
                       target="_blank"
                       rel="noreferrer"
                       className="flex-1 flex items-center justify-center gap-1 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 py-2 rounded-xl text-xs font-bold transition-all"
@@ -484,7 +484,7 @@ export default function Bookings() {
                           </Link>
 
                           <a
-                            href={downloadPDF(b._id)}
+                            href={downloadPDF(b._id, b.receiptToken)}
                             target="_blank"
                             rel="noreferrer"
                             className="p-2 rounded-xl text-emerald-700 hover:bg-emerald-50 border border-transparent hover:border-emerald-200 transition-all flex items-center gap-1 text-xs font-semibold"

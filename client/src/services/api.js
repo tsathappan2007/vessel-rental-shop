@@ -1,18 +1,13 @@
 import axios from 'axios';
 
-const API = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api' });
-
-// Automatically attach JWT token to all outgoing requests if present
-API.interceptors.request.use((config) => {
-  const token = localStorage.getItem('admin_token');
-  if (token) {
-    config.headers.Authorization = `Bearer ${token}`;
-  }
-  return config;
+const API = axios.create({
+  baseURL: import.meta.env.VITE_API_URL || '/api',
+  withCredentials: true,
 });
 
 // Auth
 export const loginAdmin = (credentials) => API.post('/auth/login', credentials);
+export const logoutAdmin = () => API.post('/auth/logout');
 export const verifyAdminToken = () => API.get('/auth/verify');
 
 // Inventory
@@ -41,4 +36,7 @@ export const getDateUtilization = (params) => API.get('/dashboard/utilization', 
 export const getShopInfo = () => API.get('/dashboard/shop-info');
 
 // PDF
-export const downloadPDF = (bookingId) => `${API.defaults.baseURL}/pdf/download/${bookingId}`;
+export const downloadPDF = (bookingId, token) => {
+  const base = `${API.defaults.baseURL}/pdf/download/${bookingId}`;
+  return token ? `${base}?token=${encodeURIComponent(token)}` : base;
+};

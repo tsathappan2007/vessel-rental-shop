@@ -1,4 +1,5 @@
 const mongoose = require('mongoose');
+const Counter = require('./Counter.model');
 
 const bookingItemSchema = new mongoose.Schema({
   itemId: {
@@ -6,24 +7,28 @@ const bookingItemSchema = new mongoose.Schema({
     ref: 'Inventory',
     required: true,
   },
-  itemName: { type: String },
+  itemName: { type: String, maxlength: 150 },
   quantity: {
     type: Number,
     required: true,
     min: 1,
+    max: 50000,
   },
   returnedQuantity: {
     type: Number,
     default: 0,
     min: 0,
+    max: 50000,
   },
   pricePerUnit: {
     type: Number,
-    default: 0
+    default: 0,
+    min: 0,
   },
   totalPrice: {
     type: Number,
-    default: 0
+    default: 0,
+    min: 0,
   },
 });
 
@@ -37,11 +42,13 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Customer name is required'],
       trim: true,
+      maxlength: [100, 'Customer name cannot exceed 100 characters'],
     },
     phone: {
       type: String,
       required: [true, 'Phone number is required'],
       trim: true,
+      maxlength: [20, 'Phone number cannot exceed 20 characters'],
     },
     eventDate: {
       type: Date,
@@ -53,6 +60,7 @@ const bookingSchema = new mongoose.Schema(
     eventType: {
       type: String,
       default: 'General',
+      maxlength: [50, 'Event type cannot exceed 50 characters'],
     },
     items: [bookingItemSchema],
     advanceAmount: {
@@ -79,6 +87,7 @@ const bookingSchema = new mongoose.Schema(
     notes: {
       type: String,
       default: '',
+      maxlength: [500, 'Notes cannot exceed 500 characters'],
     },
     pdfPath: {
       type: String,
@@ -105,6 +114,7 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       trim: true,
       default: '',
+      maxlength: [50, 'UPI transaction reference cannot exceed 50 characters'],
     },
     paymentMode: {
       type: String,
@@ -115,15 +125,15 @@ const bookingSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-const Counter = require('./Counter.model');
+let counterInitPromise = null;
 
-bookingSchema.pre('save', async function (next) {
-  if (!this.bookingNumber) {
-    try {
-      let counter = await Counter.findById('bookingNumber');
-      if (!counter) {
-        // Initialize counter based on highest existing booking number
-        const latestBooking = await mongoose.model('Booking')
+async function ensureCounterInitialized() {
+  if (!counterInitPromise) {
+    counterInitPromise = (async () => {
+      const existing = await Counter.findById('bookingNumber');
+      if (!existing) {
+        const latestBooking = await mongoose
+          .model('Booking')
           .findOne({ bookingNumber: { $regex: /^BK\d+$/ } })
           .sort({ bookingNumber: -1 });
         let initialSeq = 0;
@@ -131,18 +141,29 @@ bookingSchema.pre('save', async function (next) {
           const num = parseInt(latestBooking.bookingNumber.replace('BK', ''), 10);
           if (!isNaN(num)) initialSeq = num;
         }
-        counter = await Counter.findByIdAndUpdate(
+        await Counter.updateOne(
           { _id: 'bookingNumber' },
-          { $set: { seq: initialSeq + 1 } },
-          { new: true, upsert: true }
-        );
-      } else {
-        counter = await Counter.findByIdAndUpdate(
-          { _id: 'bookingNumber' },
-          { $inc: { seq: 1 } },
-          { new: true }
+          { $setOnInsert: { seq: initialSeq } },
+          { upsert: true }
         );
       }
+    })().catch((err) => {
+      counterInitPromise = null;
+      throw err;
+    });
+  }
+  return counterInitPromise;
+}
+
+bookingSchema.pre('save', async function (next) {
+  if (!this.bookingNumber) {
+    try {
+      await ensureCounterInitialized();
+      const counter = await Counter.findByIdAndUpdate(
+        'bookingNumber',
+        { $inc: { seq: 1 } },
+        { new: true, upsert: true }
+      );
       this.bookingNumber = `BK${String(counter.seq).padStart(5, '0')}`;
       if (typeof next === 'function') next();
     } catch (err) {

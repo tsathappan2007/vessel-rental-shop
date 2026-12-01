@@ -20,8 +20,8 @@ export default function Login() {
     }
     setLoading(true);
     try {
-      const res = await loginAdmin({ email, password });
-      login(res.data.token);
+      await loginAdmin({ email, password });
+      login();
       toast.success('Login successful!');
       navigate('/');
     } catch (err) {

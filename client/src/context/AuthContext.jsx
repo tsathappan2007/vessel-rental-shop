@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
-import { verifyAdminToken } from '../services/api';
+import { verifyAdminToken, logoutAdmin } from '../services/api';
 
 const AuthContext = createContext(null);
 
@@ -8,28 +8,25 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const token = localStorage.getItem('admin_token');
-    if (token) {
-      verifyAdminToken()
-        .then(() => setIsAdmin(true))
-        .catch(() => {
-          localStorage.removeItem('admin_token');
-          setIsAdmin(false);
-        })
-        .finally(() => setLoading(false));
-    } else {
-      setIsAdmin(false);
-      setLoading(false);
-    }
+    // Clean up any legacy localStorage token if present
+    localStorage.removeItem('admin_token');
+
+    verifyAdminToken()
+      .then(() => setIsAdmin(true))
+      .catch(() => setIsAdmin(false))
+      .finally(() => setLoading(false));
   }, []);
 
-  const login = (token) => {
-    localStorage.setItem('admin_token', token);
+  const login = () => {
     setIsAdmin(true);
   };
 
-  const logout = () => {
-    localStorage.removeItem('admin_token');
+  const logout = async () => {
+    try {
+      await logoutAdmin();
+    } catch {
+      // Clear local state regardless of network failure
+    }
     setIsAdmin(false);
   };
 

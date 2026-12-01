@@ -3,18 +3,13 @@ const fs = require('fs');
 const path = require('path');
 require('dotenv').config();
 
-const PDF_DIR    = process.env.PDF_STORAGE_PATH || './pdfs';
 const FONT_PATH  = path.join(__dirname, '../fonts/NotoSansTamil-Regular.ttf');
 const LOGO_PATH  = path.join(__dirname, '../assets/logo.png');
-
-if (!fs.existsSync(PDF_DIR)) {
-  fs.mkdirSync(PDF_DIR, { recursive: true });
-}
 
 const hasTamilFont = fs.existsSync(FONT_PATH);
 const hasLogo      = fs.existsSync(LOGO_PATH);
 
-const generatePDF = (booking) => {
+const generatePDFBuffer = (booking) => {
   return new Promise((resolve, reject) => {
     try {
       const shopName    = process.env.SHOP_NAME    || 'Amman Vessels Rental Shop';
@@ -35,10 +30,10 @@ const generatePDF = (booking) => {
         bufferPages: false,
       });
 
-      const filename = `booking_${booking.bookingNumber || booking._id}.pdf`;
-      const filepath = path.join(PDF_DIR, filename);
-      const stream   = fs.createWriteStream(filepath);
-      doc.pipe(stream);
+      const chunks = [];
+      doc.on('data', (chunk) => chunks.push(chunk));
+      doc.on('end', () => resolve(Buffer.concat(chunks)));
+      doc.on('error', reject);
 
       if (hasTamilFont) {
         doc.registerFont('NotoSansTamil', FONT_PATH);
@@ -394,12 +389,10 @@ const generatePDF = (booking) => {
       );
 
       doc.end();
-      stream.on('finish', () => resolve(filepath));
-      stream.on('error', reject);
     } catch (err) {
       reject(err);
     }
   });
 };
 
-module.exports = { generatePDF };
+module.exports = { generatePDFBuffer };

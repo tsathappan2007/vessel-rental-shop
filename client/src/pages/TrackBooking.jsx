@@ -68,8 +68,8 @@ export default function TrackBooking() {
 
   const handleSearch = async (phoneToQuery) => {
     const q = (phoneToQuery || phone).trim().replace(/[^0-9]/g, '');
-    if (!q || q.length < 5) {
-      toast.warning('Please enter a valid phone number (minimum 5 digits)');
+    if (!q || q.length < 10) {
+      toast.warning('Please enter a valid 10-digit mobile number');
       return;
     }
 
@@ -94,9 +94,11 @@ export default function TrackBooking() {
   // Automatically search if phone is passed in URL query param
   useEffect(() => {
     const paramPhone = searchParams.get('phone');
-    if (paramPhone && paramPhone.trim().length >= 5) {
+    if (paramPhone) {
       setPhone(paramPhone);
-      handleSearch(paramPhone);
+      if (paramPhone.replace(/[^0-9]/g, '').length >= 10) {
+        handleSearch(paramPhone);
+      }
     }
   }, []);
 
@@ -378,7 +380,7 @@ export default function TrackBooking() {
 
                         {/* Download Invoice Button */}
                         <a
-                          href={downloadPDF(booking._id)}
+                          href={downloadPDF(booking._id, booking.receiptToken)}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"

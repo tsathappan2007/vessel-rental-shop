@@ -120,9 +120,16 @@ export default function CustomerBooking() {
       return;
     }
 
-    if (paymentMode === 'UPI' && numericAdvance > 0 && !upiTransactionRef.trim()) {
-      toast.warning('Please enter your 12-digit UPI UTR / Transaction Reference number after paying');
-      return;
+    if (paymentMode === 'UPI' && numericAdvance > 0) {
+      const cleanUtr = upiTransactionRef.trim();
+      if (!cleanUtr) {
+        toast.warning('Please enter your 12-digit UPI UTR / Transaction Reference number after paying');
+        return;
+      }
+      if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUtr)) {
+        toast.warning('UPI UTR / Transaction Reference must be 6-40 alphanumeric characters');
+        return;
+      }
     }
 
     setSubmitting(true);

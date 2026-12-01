@@ -1,9 +1,15 @@
+const mongoose = require('mongoose');
 const Booking = require('../models/Booking.model');
 const Inventory = require('../models/Inventory.model');
+const { signReceiptToken } = require('../middleware/auth');
 
 // Helper: Escape regex special characters to prevent ReDoS
 function escapeRegex(text) {
   return text.replace(/[-[\]{}()*+?.,\\^$|#\s]/g, '\\$&');
+}
+
+function isValidObjectId(id) {
+  return mongoose.Types.ObjectId.isValid(id);
 }
 
 // Helper: calculate availability for date or date-range overlap
@@ -46,21 +52,24 @@ async function getAvailabilityForRange(eventDate, returnDate = null, excludeBook
   return bookedMap;
 }
 
-// GET all bookings
+// GET all bookings (Admin only)
 exports.getAllBookings = async (req, res) => {
   try {
     const { status, date, search } = req.query;
     const filter = {};
-    if (status) filter.status = status;
-    if (date) {
+    if (status && typeof status === 'string') filter.status = status;
+    if (date && typeof date === 'string') {
       const d = new Date(date);
-      filter.eventDate = {
-        $gte: new Date(d.setHours(0, 0, 0, 0)),
-        $lte: new Date(d.setHours(23, 59, 59, 999)),
-      };
+      if (!isNaN(d.getTime())) {
+        const start = new Date(d);
+        start.setHours(0, 0, 0, 0);
+        const end = new Date(d);
+        end.setHours(23, 59, 59, 999);
+        filter.eventDate = { $gte: start, $lte: end };
+      }
     }
-    if (search && search.trim()) {
-      const safeSearch = escapeRegex(search.trim());
+    if (search && typeof search === 'string' && search.trim()) {
+      const safeSearch = escapeRegex(search.trim().slice(0, 100));
       filter.$or = [
         { customerName: { $regex: safeSearch, $options: 'i' } },
         { phone: { $regex: safeSearch, $options: 'i' } },
@@ -70,41 +79,67 @@ exports.getAllBookings = async (req, res) => {
 
     const bookings = await Booking.find(filter)
       .populate('items.itemId', 'name category')
-      .sort({ eventDate: 1, createdAt: -1 });
+      .sort({ eventDate: 1, createdAt: -1 })
+      .lean();
 
-    res.json({ success: true, count: bookings.length, data: bookings });
+    const data = bookings.map((b) => ({
+      ...b,
+      receiptToken: signReceiptToken(b._id),
+    }));
+
+    res.json({ success: true, count: data.length, data });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// GET single booking
+// GET single booking (Admin only)
 exports.getBookingById = async (req, res) => {
   try {
-    const booking = await Booking.findById(req.params.id).populate('items.itemId', 'name category totalStock');
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
+    const booking = await Booking.findById(req.params.id)
+      .populate('items.itemId', 'name category totalStock')
+      .lean();
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
-    res.json({ success: true, data: booking });
+
+    res.json({
+      success: true,
+      data: {
+        ...booking,
+        receiptToken: signReceiptToken(booking._id),
+      },
+    });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }
 };
 
-// POST check availability before booking
+// POST check availability before booking (Admin only)
 exports.checkAvailability = async (req, res) => {
   try {
     const { eventDate, returnDate, items } = req.body;
-    if (!eventDate || !items || !items.length) {
-      return res.status(400).json({ success: false, message: 'eventDate and items are required' });
+    if (!eventDate || !Array.isArray(items) || !items.length || items.length > 100) {
+      return res.status(400).json({ success: false, message: 'eventDate and valid items array are required' });
     }
 
-    if (returnDate && new Date(returnDate) < new Date(eventDate)) {
-      return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+    const parsedEventDate = new Date(eventDate);
+    if (isNaN(parsedEventDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid event date' });
+    }
+
+    if (returnDate) {
+      const parsedReturn = new Date(returnDate);
+      if (isNaN(parsedReturn.getTime()) || parsedReturn < parsedEventDate) {
+        return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+      }
     }
 
     const bookedMap = await getAvailabilityForRange(eventDate, returnDate);
-    
+
     // Batch query items (eliminates N+1)
-    const itemIds = items.map((i) => i.itemId).filter(Boolean);
+    const itemIds = items.map((i) => i.itemId).filter((id) => isValidObjectId(id));
     const invItems = await Inventory.find({ _id: { $in: itemIds }, isActive: true });
     const itemMap = {};
     invItems.forEach((i) => (itemMap[i._id.toString()] = i));
@@ -120,7 +155,7 @@ exports.checkAvailability = async (req, res) => {
       }
       const alreadyBooked = bookedMap[reqItem.itemId] || 0;
       const available = Math.max(0, invItem.totalStock - alreadyBooked);
-      const needed = Number(reqItem.quantity) || 0;
+      const needed = Math.min(50000, Math.max(0, Math.floor(Number(reqItem.quantity) || 0)));
       const canFulfill = available >= needed;
       const shortageQty = canFulfill ? 0 : needed - available;
 
@@ -157,9 +192,10 @@ exports.checkAvailability = async (req, res) => {
   }
 };
 
-// POST create booking
+// POST create booking (Public & Admin via optionalAuth)
 exports.createBooking = async (req, res) => {
   try {
+    const isAdmin = req.user && req.user.role === 'admin';
     const {
       customerName,
       phone,
@@ -176,17 +212,61 @@ exports.createBooking = async (req, res) => {
       advancePaymentStatus,
     } = req.body;
 
-    if (!customerName || !phone || !eventDate || !items || !items.length) {
-      return res.status(400).json({ success: false, message: 'Customer name, phone, event date, and items are required' });
+    if (
+      typeof customerName !== 'string' ||
+      typeof phone !== 'string' ||
+      !customerName.trim() ||
+      !phone.trim() ||
+      !eventDate ||
+      !Array.isArray(items) ||
+      items.length === 0
+    ) {
+      return res.status(400).json({
+        success: false,
+        message: 'Customer name, phone, event date, and at least one item are required',
+      });
     }
 
-    if (returnDate && new Date(returnDate) < new Date(eventDate)) {
-      return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+    if (customerName.trim().length > 100) {
+      return res.status(400).json({ success: false, message: 'Customer name cannot exceed 100 characters' });
     }
 
-    // Batch query all items (eliminates N+1 query loop)
-    const itemIds = items.map((i) => i.itemId).filter(Boolean);
-    const invItems = await Inventory.find({ _id: { $in: itemIds } });
+    const cleanPhone = phone.replace(/[^0-9]/g, '');
+    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
+      return res.status(400).json({ success: false, message: 'Please provide a valid 10-15 digit phone number' });
+    }
+
+    if (items.length > 100) {
+      return res.status(400).json({ success: false, message: 'Too many line items in a single booking' });
+    }
+
+    const parsedEventDate = new Date(eventDate);
+    if (isNaN(parsedEventDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid event date' });
+    }
+
+    // For public self-bookings, disallow dates more than 1 day in the past (allows timezone tolerance)
+    if (!isAdmin) {
+      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      if (parsedEventDate < yesterday) {
+        return res.status(400).json({ success: false, message: 'Event date cannot be in the past' });
+      }
+    }
+
+    if (returnDate) {
+      const parsedReturnDate = new Date(returnDate);
+      if (isNaN(parsedReturnDate.getTime()) || parsedReturnDate < parsedEventDate) {
+        return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+      }
+    }
+
+    // Validate all itemIds are valid ObjectIds and active inventory items
+    const itemIds = items.map((i) => i.itemId);
+    if (itemIds.some((id) => !isValidObjectId(id))) {
+      return res.status(400).json({ success: false, message: 'Invalid vessel item ID provided' });
+    }
+
+    const invItems = await Inventory.find({ _id: { $in: itemIds }, isActive: true });
     const invMap = {};
     invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
@@ -195,14 +275,23 @@ exports.createBooking = async (req, res) => {
     const enrichedItems = [];
     for (const item of items) {
       const inv = invMap[item.itemId];
-      const unitPrice = inv ? Number(inv.pricePerUnit || 0) : 0;
-      const quantity = Math.max(1, Number(item.quantity) || 1);
+      if (!inv) {
+        return res.status(400).json({ success: false, message: 'One or more selected vessels are unavailable' });
+      }
+      const unitPrice = Number(inv.pricePerUnit || 0);
+      const quantity = Math.floor(Number(item.quantity));
+      if (!Number.isFinite(quantity) || quantity < 1 || quantity > 50000) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid quantity for "${inv.name}". Must be between 1 and 50,000`,
+        });
+      }
       const lineTotal = unitPrice * quantity;
       serverTotalAmount += lineTotal;
 
       enrichedItems.push({
         itemId: item.itemId,
-        itemName: inv ? inv.name : 'Unknown',
+        itemName: inv.name,
         quantity,
         pricePerUnit: unitPrice,
         totalPrice: lineTotal,
@@ -210,37 +299,65 @@ exports.createBooking = async (req, res) => {
       });
     }
 
-    // Determine advance payment fields based on submission
-    const rawAdvance = Math.max(0, Number(advanceAmount || 0));
-    const rawSubmitted = Math.max(0, Number(submittedAdvanceAmount || advanceAmount || 0));
-    const isUPI = paymentMode === 'UPI' || Boolean(upiTransactionRef && upiTransactionRef.trim());
-
+    // Strictly enforce financial controls: ONLY authenticated admin may set official advanceAmount, receivedAmount, or Verified status
     let finalAdvance = 0;
     let finalSubmittedAdvance = 0;
     let finalStatus = 'None';
-    let finalMode = paymentMode || 'None';
+    let finalMode = 'None';
+    let finalReceived = 0;
+    let finalUpiRef = '';
 
-    // If an authenticated admin creates it with verified status, credit immediately
-    if (req.user || advancePaymentStatus === 'Verified') {
-      finalAdvance = rawAdvance;
-      finalSubmittedAdvance = rawSubmitted || rawAdvance;
-      finalStatus = finalAdvance > 0 ? 'Verified' : 'None';
-      finalMode = paymentMode || (finalAdvance > 0 ? 'Cash' : 'None');
-    } else if (isUPI && rawSubmitted > 0) {
-      // Customer self-booking via UPI: Keep advance 0 until admin verifies UTR
-      finalAdvance = 0;
-      finalSubmittedAdvance = rawSubmitted;
-      finalStatus = 'Pending Verification';
-      finalMode = 'UPI';
+    if (isAdmin) {
+      const rawAdvance = Math.max(0, Number(advanceAmount || 0));
+      const rawSubmitted = Math.max(0, Number(submittedAdvanceAmount || advanceAmount || 0));
+      finalAdvance = Number.isFinite(rawAdvance) ? rawAdvance : 0;
+      finalSubmittedAdvance = Number.isFinite(rawSubmitted) ? rawSubmitted : finalAdvance;
+      finalStatus =
+        advancePaymentStatus && ['None', 'Pending Verification', 'Verified', 'Rejected'].includes(advancePaymentStatus)
+          ? advancePaymentStatus
+          : finalAdvance > 0
+          ? 'Verified'
+          : 'None';
+      finalMode = ['Cash', 'UPI', 'None'].includes(paymentMode)
+        ? paymentMode
+        : finalAdvance > 0
+        ? 'Cash'
+        : 'None';
+      finalReceived = Math.max(0, Number(receivedAmount || 0)) || 0;
+      finalUpiRef = typeof upiTransactionRef === 'string' ? upiTransactionRef.trim().slice(0, 50) : '';
     } else {
-      // Cash or pay at store
+      // Unauthenticated public booking: NEVER trust receivedAmount, advanceAmount, or Verified status
+      finalReceived = 0;
       finalAdvance = 0;
-      finalSubmittedAdvance = 0;
-      finalStatus = 'None';
-      finalMode = paymentMode === 'Cash' ? 'Cash' : 'None';
+
+      const rawSubmitted = Math.max(0, Number(submittedAdvanceAmount || 0));
+      const cleanUpiRef = typeof upiTransactionRef === 'string' ? upiTransactionRef.trim() : '';
+      const isUPI = paymentMode === 'UPI' && rawSubmitted > 0;
+
+      if (isUPI) {
+        if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUpiRef)) {
+          return res.status(400).json({
+            success: false,
+            message: 'Please provide a valid alphanumeric UPI UTR / Transaction Reference (6-40 characters)',
+          });
+        }
+        if (!Number.isFinite(rawSubmitted) || rawSubmitted > 10000000) {
+          return res.status(400).json({ success: false, message: 'Invalid advance amount' });
+        }
+        finalSubmittedAdvance = rawSubmitted;
+        finalStatus = 'Pending Verification';
+        finalMode = 'UPI';
+        finalUpiRef = cleanUpiRef;
+      } else {
+        finalSubmittedAdvance = 0;
+        finalStatus = 'None';
+        finalMode = paymentMode === 'Cash' ? 'Cash' : 'None';
+        finalUpiRef = '';
+      }
     }
 
-    if (finalSubmittedAdvance > serverTotalAmount && serverTotalAmount > 0) {
+    const advanceToCheck = isAdmin ? finalAdvance : finalSubmittedAdvance;
+    if (advanceToCheck > serverTotalAmount && serverTotalAmount > 0) {
       return res.status(400).json({ success: false, message: 'Advance amount cannot be greater than total amount' });
     }
 
@@ -261,42 +378,50 @@ exports.createBooking = async (req, res) => {
       }
     }
 
+    const safeEventType =
+      typeof eventType === 'string' && eventType.trim() ? eventType.trim().slice(0, 50) : 'General';
+    const safeNotes = typeof notes === 'string' ? notes.trim().slice(0, 500) : '';
+
     const booking = new Booking({
       customerName: customerName.trim(),
-      phone: phone.trim(),
-      eventDate,
-      returnDate: returnDate || null,
-      eventType: eventType || 'General',
+      phone: isAdmin ? phone.trim().slice(0, 20) : cleanPhone,
+      eventDate: parsedEventDate,
+      returnDate: returnDate ? new Date(returnDate) : null,
+      eventType: safeEventType,
       items: enrichedItems,
       advanceAmount: finalAdvance,
       submittedAdvanceAmount: finalSubmittedAdvance,
       advancePaymentStatus: finalStatus,
-      upiTransactionRef: (upiTransactionRef || '').trim(),
+      upiTransactionRef: finalUpiRef,
       paymentMode: finalMode,
       totalAmount: serverTotalAmount,
-      receivedAmount: Math.max(0, Number(receivedAmount || 0)),
-      notes: notes || '',
+      receivedAmount: finalReceived,
+      notes: safeNotes,
       shortageItems,
     });
 
     await booking.save();
 
-    res.status(201).json({ success: true, data: booking });
+    const responseData = booking.toObject();
+    if (!isAdmin) {
+      delete responseData.shortageItems;
+    }
+    responseData.receiptToken = signReceiptToken(booking._id);
+
+    res.status(201).json({ success: true, data: responseData });
   } catch (error) {
     res.status(400).json({ success: false, message: error.message });
   }
 };
 
-// PUT update booking
+// PUT update booking (Admin only)
 exports.updateBooking = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const existingBooking = await Booking.findById(req.params.id);
     if (!existingBooking) return res.status(404).json({ success: false, message: 'Booking not found' });
-
-    // Protect against overwriting immutable or critical fields
-    delete req.body._id;
-    delete req.body.bookingNumber;
-    delete req.body.createdAt;
 
     // Validate return date if updated
     const eventDate = req.body.eventDate || existingBooking.eventDate;
@@ -305,18 +430,44 @@ exports.updateBooking = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
     }
 
+    // Explicit allowlist to prevent mass assignment
+    const updates = {};
+    const allowedFields = [
+      'customerName',
+      'phone',
+      'eventDate',
+      'returnDate',
+      'eventType',
+      'advanceAmount',
+      'receivedAmount',
+      'status',
+      'notes',
+      'advancePaymentStatus',
+      'submittedAdvanceAmount',
+      'upiTransactionRef',
+      'paymentMode',
+    ];
+    for (const field of allowedFields) {
+      if (req.body[field] !== undefined) {
+        updates[field] = req.body[field];
+      }
+    }
+
     // If items are modified, re-enrich and recalculate total
     if (req.body.items && Array.isArray(req.body.items)) {
-      const itemIds = req.body.items.map((i) => i.itemId).filter(Boolean);
+      if (req.body.items.length === 0 || req.body.items.length > 100) {
+        return res.status(400).json({ success: false, message: 'Invalid items list' });
+      }
+      const itemIds = req.body.items.map((i) => i.itemId).filter((id) => isValidObjectId(id));
       const invItems = await Inventory.find({ _id: { $in: itemIds } });
       const invMap = {};
       invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
       let serverTotal = 0;
-      req.body.items = req.body.items.map((item) => {
+      updates.items = req.body.items.map((item) => {
         const inv = invMap[item.itemId];
         const unitPrice = inv ? Number(inv.pricePerUnit || 0) : 0;
-        const qty = Math.max(1, Number(item.quantity) || 1);
+        const qty = Math.min(50000, Math.max(1, Math.floor(Number(item.quantity) || 1)));
         const lineTotal = unitPrice * qty;
         serverTotal += lineTotal;
         return {
@@ -325,13 +476,13 @@ exports.updateBooking = async (req, res) => {
           quantity: qty,
           pricePerUnit: unitPrice,
           totalPrice: lineTotal,
-          returnedQuantity: Number(item.returnedQuantity || 0),
+          returnedQuantity: Math.min(qty, Math.max(0, Number(item.returnedQuantity || 0))),
         };
       });
-      req.body.totalAmount = serverTotal;
+      updates.totalAmount = serverTotal;
     }
 
-    const updatedBooking = await Booking.findByIdAndUpdate(req.params.id, req.body, {
+    const updatedBooking = await Booking.findByIdAndUpdate(req.params.id, updates, {
       new: true,
       runValidators: true,
     });
@@ -342,9 +493,12 @@ exports.updateBooking = async (req, res) => {
   }
 };
 
-// DELETE booking
+// DELETE booking (Admin only)
 exports.deleteBooking = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const booking = await Booking.findByIdAndDelete(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
     res.json({ success: true, message: 'Booking deleted' });
@@ -353,9 +507,12 @@ exports.deleteBooking = async (req, res) => {
   }
 };
 
-// PUT update return status
+// PUT update return status (Admin only)
 exports.updateReturn = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { returnedItems } = req.body;
     if (!returnedItems || !Array.isArray(returnedItems)) {
       return res.status(400).json({ success: false, message: 'returnedItems array is required' });
@@ -389,7 +546,6 @@ exports.updateReturn = async (req, res) => {
     } else if (hasAnyReturn) {
       booking.status = 'Partially Returned';
     } else {
-      // If no items are returned, retain Issued or Booked status
       if (booking.status === 'Partially Returned' || booking.status === 'Returned') {
         booking.status = 'Issued';
       }
@@ -402,17 +558,23 @@ exports.updateReturn = async (req, res) => {
   }
 };
 
-// GET track bookings by phone (Public)
+// GET track bookings by phone (Public — requires full 10+ digit number, no partial substring enumeration)
 exports.trackBookingsByPhone = async (req, res) => {
   try {
     const rawPhone = req.params.phone || '';
     const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
-    if (!cleanPhone || cleanPhone.length < 5) {
-      return res.status(400).json({ success: false, message: 'Please provide a valid phone number with at least 5 digits' });
+    if (!cleanPhone || cleanPhone.length < 10 || cleanPhone.length > 15) {
+      return res.status(400).json({
+        success: false,
+        message: 'Please provide a valid 10-digit mobile number',
+      });
     }
 
-    const safeSearch = escapeRegex(cleanPhone);
-    const bookings = await Booking.find({ phone: { $regex: safeSearch } })
+    // Match exact 10-digit mobile number (tolerating optional +91/0 prefix and spaces/hyphens stored by admin)
+    const last10 = cleanPhone.length > 10 ? cleanPhone.slice(-10) : cleanPhone;
+    const phonePattern = `^(?:\\+?91|0)?[\\s-]*${last10.split('').join('[\\s-]*')}$`;
+
+    const bookings = await Booking.find({ phone: { $regex: phonePattern } })
       .populate('items.itemId', 'name category')
       .sort({ createdAt: -1 });
 
@@ -441,6 +603,7 @@ exports.trackBookingsByPhone = async (req, res) => {
       advancePaymentStatus: b.advancePaymentStatus || 'None',
       upiTransactionRef: b.upiTransactionRef || '',
       paymentMode: b.paymentMode || 'None',
+      receiptToken: signReceiptToken(b._id),
       createdAt: b.createdAt,
     }));
 
@@ -453,14 +616,25 @@ exports.trackBookingsByPhone = async (req, res) => {
 // PUT verify advance payment (Admin protected)
 exports.verifyAdvancePayment = async (req, res) => {
   try {
+    if (!isValidObjectId(req.params.id)) {
+      return res.status(400).json({ success: false, message: 'Invalid booking ID' });
+    }
     const { action, verifiedAmount } = req.body;
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
     if (action === 'approve') {
-      const amountToCredit = verifiedAmount !== undefined
-        ? Math.max(0, Number(verifiedAmount))
-        : (booking.submittedAdvanceAmount || 0);
+      const amountToCredit =
+        verifiedAmount !== undefined
+          ? Math.max(0, Number(verifiedAmount) || 0)
+          : booking.submittedAdvanceAmount || 0;
+
+      if (booking.totalAmount > 0 && amountToCredit > booking.totalAmount) {
+        return res.status(400).json({
+          success: false,
+          message: 'Verified advance amount cannot exceed total booking tariff',
+        });
+      }
 
       booking.advanceAmount = amountToCredit;
       booking.advancePaymentStatus = 'Verified';
