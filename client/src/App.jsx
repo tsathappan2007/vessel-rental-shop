@@ -9,7 +9,6 @@ import {
   CalendarCheck,
   PlusCircle,
   Home as HomeIcon,
-  Globe,
   LogOut,
   Sparkles,
   Menu,
@@ -31,7 +30,6 @@ import PrintReceipt from './pages/PrintReceipt';
 import AdvanceSettings from './pages/AdvanceSettings';
 import EventSets from './pages/EventSets';
 import Login from './pages/Login';
-import i18n from './i18n/i18n';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 const NAV_LINKS = (t, isAdmin) => {
@@ -69,10 +67,6 @@ function Navbar() {
     window.addEventListener('scroll', fn);
     return () => window.removeEventListener('scroll', fn);
   }, []);
-
-  const toggleLang = () => {
-    i18n.changeLanguage(i18n.language === 'en' ? 'ta' : 'en');
-  };
 
   const links = NAV_LINKS(t, isAdmin);
 
@@ -142,16 +136,6 @@ function Navbar() {
               );
             })}
 
-            {/* Language Toggle */}
-            <button
-              onClick={toggleLang}
-              className="ml-2 px-3 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 hover:text-slate-900 text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 shadow-sm"
-              title="Toggle Language"
-            >
-              <Globe className="w-3.5 h-3.5 text-amber-600" />
-              <span>{t('lang_toggle')}</span>
-            </button>
-
             {/* Admin Logout */}
             {isAdmin && (
               <button
@@ -167,14 +151,6 @@ function Navbar() {
 
           {/* Mobile Right Controls */}
           <div className="flex md:hidden items-center gap-2">
-            <button
-              onClick={toggleLang}
-              className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-amber-700 text-xs font-semibold flex items-center gap-1 shadow-sm"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              <span>{t('lang_toggle')}</span>
-            </button>
-
             <button
               onClick={() => setOpen((o) => !o)}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all"
