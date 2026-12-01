@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -500,6 +500,17 @@ export default function EventSets() {
   const [newItemId, setNewItemId] = useState('');
   const [newQty, setNewQty] = useState(1);
   const [addingItem, setAddingItem] = useState(false);
+  const listRef = useRef(null);
+  const detailRef = useRef(null);
+
+  const handleSelectSet = (id) => {
+    setSelectedId(id);
+    if (window.innerWidth < 1024 && detailRef.current) {
+      setTimeout(() => {
+        detailRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }, 60);
+    }
+  };
 
   const loadAll = async (preserveSelected = true) => {
     setLoading(true);
@@ -647,7 +658,7 @@ export default function EventSets() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* ── LEFT COLUMN: EVENT SETS LIST (4 COLS) ── */}
-          <div className="lg:col-span-4 space-y-3">
+          <div ref={listRef} className="lg:col-span-4 space-y-3 scroll-mt-20">
             <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
               Occasion Sets ({eventSets.length})
             </h2>
@@ -664,7 +675,7 @@ export default function EventSets() {
                 return (
                   <div
                     key={setDoc._id}
-                    onClick={() => setSelectedId(setDoc._id)}
+                    onClick={() => handleSelectSet(setDoc._id)}
                     className={`cursor-pointer rounded-2xl border-2 p-4 transition-all space-y-3 ${
                       isSelected
                         ? 'bg-amber-50/50 border-amber-500 shadow-md'
@@ -741,7 +752,7 @@ export default function EventSets() {
           </div>
 
           {/* ── RIGHT COLUMN: ITEMS CRUD FOR SELECTED EVENT SET (8 COLS) ── */}
-          <div className="lg:col-span-8">
+          <div ref={detailRef} className="lg:col-span-8 scroll-mt-20">
             {!selectedSet ? (
               <div className="bg-white rounded-3xl border border-slate-200 p-12 text-center text-slate-500">
                 Select an Event Set on the left to add, edit, or remove vessels.
@@ -751,9 +762,18 @@ export default function EventSets() {
                 {/* Selected Set Summary Header */}
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100">
                   <div className="space-y-1">
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                      Editing Included Vessels For
-                    </span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
+                        Editing Included Vessels For
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                        className="lg:hidden px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700 text-[11px] font-bold"
+                      >
+                        ↑ All Sets
+                      </button>
+                    </div>
                     <h2 className="text-xl sm:text-2xl font-black text-slate-900">{selectedSet.title}</h2>
                     {selectedSet.desc && (
                       <p className="text-xs text-slate-500 max-w-xl">{selectedSet.desc}</p>

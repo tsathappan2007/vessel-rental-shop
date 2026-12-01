@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { BrowserRouter, Routes, Route, NavLink, useLocation, Navigate } from 'react-router-dom';
+import { BrowserRouter, Routes, Route, NavLink, Link, useLocation, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
@@ -16,7 +16,8 @@ import {
   ChefHat,
   Search,
   QrCode,
-  Layers
+  Layers,
+  MoreHorizontal
 } from 'lucide-react';
 import Home from './pages/Home';
 import Dashboard from './pages/Dashboard';
@@ -30,6 +31,8 @@ import PrintReceipt from './pages/PrintReceipt';
 import AdvanceSettings from './pages/AdvanceSettings';
 import EventSets from './pages/EventSets';
 import Login from './pages/Login';
+import Terms from './pages/Terms';
+import Privacy from './pages/Privacy';
 import { AuthProvider, useAuth } from './context/AuthContext';
 
 const NAV_LINKS = (t, isAdmin) => {
@@ -50,9 +53,8 @@ const NAV_LINKS = (t, isAdmin) => {
   ];
 };
 
-function Navbar() {
+function Navbar({ open, setOpen }) {
   const { t } = useTranslation();
-  const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
   const { isAdmin, logout, alerts } = useAuth();
@@ -60,7 +62,7 @@ function Navbar() {
 
   useEffect(() => {
     setOpen(false);
-  }, [location.pathname]);
+  }, [location.pathname, setOpen]);
 
   useEffect(() => {
     const fn = () => setScrolled(window.scrollY > 8);
@@ -91,7 +93,7 @@ function Navbar() {
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="font-black text-sm sm:text-base md:text-lg tracking-tight text-slate-900 group-hover:text-amber-600 transition-colors truncate max-w-[150px] xs:max-w-[210px] sm:max-w-none">
+                <span className="font-black text-sm sm:text-base md:text-lg tracking-tight text-slate-900 group-hover:text-amber-600 transition-colors truncate max-w-[235px] sm:max-w-none">
                   {t('shop_name')}
                 </span>
                 <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
@@ -105,7 +107,7 @@ function Navbar() {
           </NavLink>
 
           {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center gap-1.5">
+          <div className={`hidden ${isAdmin ? 'lg:flex' : 'md:flex'} items-center gap-1.5`}>
             {links.map((l) => {
               const Icon = l.icon;
               return (
@@ -114,7 +116,7 @@ function Navbar() {
                   to={l.to}
                   end={l.end}
                   className={({ isActive }) =>
-                    `relative px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-2 ${
+                    `relative px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-2 whitespace-nowrap ${
                       l.highlight
                         ? isActive
                           ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25 font-bold'
@@ -150,7 +152,7 @@ function Navbar() {
           </div>
 
           {/* Mobile Right Controls */}
-          <div className="flex md:hidden items-center gap-2">
+          <div className={`flex ${isAdmin ? 'lg:hidden' : 'md:hidden'} items-center gap-2`}>
             <button
               onClick={() => setOpen((o) => !o)}
               className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all"
@@ -163,7 +165,7 @@ function Navbar() {
 
         {/* Mobile dropdown drawer */}
         {open && (
-          <div className="md:hidden border-t border-slate-200 px-4 pt-3 pb-4 space-y-1.5 bg-white shadow-xl">
+          <div className={`${isAdmin ? 'lg:hidden' : 'md:hidden'} border-t border-slate-200 px-4 pt-3 pb-4 space-y-1.5 bg-white shadow-xl max-h-[calc(100dvh-4.5rem)] overflow-y-auto`}>
             {links.map((l) => {
               const Icon = l.icon;
               return (
@@ -208,7 +210,22 @@ function Navbar() {
   );
 }
 
-function BottomTabs() {
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  useEffect(() => {
+    if (hash) {
+      const target = document.getElementById(hash.slice(1));
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: 'auto' });
+  }, [pathname, hash]);
+  return null;
+}
+
+function BottomTabs({ menuOpen, setMenuOpen }) {
   const { t } = useTranslation();
   const location = useLocation();
   const { isAdmin, alerts } = useAuth();
@@ -217,10 +234,18 @@ function BottomTabs() {
 
   if (location.pathname.includes('/print')) return null;
 
+  // On mobile, show 4 primary tabs for admins + "More" trigger so tabs never squish on narrow screens
+  const visibleLinks = isAdmin
+    ? links.filter((l) => ['/', '/bookings', '/inventory', '/bookings/new'].includes(l.to))
+    : links;
+  const isMoreRoute =
+    isAdmin &&
+    ['/event-sets', '/advance-settings'].some((p) => location.pathname.startsWith(p));
+
   return (
-    <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl no-print pb-[max(env(safe-area-inset-bottom),6px)]">
+    <nav className={`${isAdmin ? 'lg:hidden' : 'md:hidden'} fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl no-print pb-[max(env(safe-area-inset-bottom),6px)]`}>
       <div className="flex">
-        {links.map((l) => {
+        {visibleLinks.map((l) => {
           const Icon = l.icon;
           const isActive = l.end
             ? location.pathname === l.to
@@ -230,7 +255,7 @@ function BottomTabs() {
               key={l.to}
               to={l.to}
               end={l.end}
-              className={`flex-1 flex flex-col items-center justify-center py-2 sm:py-2.5 gap-1 transition-all relative ${
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 gap-1 transition-all relative ${
                 isActive ? 'text-amber-600 font-bold' : 'text-slate-500 hover:text-slate-800'
               }`}
             >
@@ -242,13 +267,30 @@ function BottomTabs() {
                   </span>
                 )}
               </div>
-              <span className="text-[10px] leading-tight text-center">{l.label}</span>
+              <span className="text-[10px] leading-tight text-center truncate max-w-full">{l.label}</span>
               {isActive && (
                 <span className="absolute bottom-1 w-6 h-1 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
               )}
             </NavLink>
           );
         })}
+
+        {isAdmin && (
+          <button
+            type="button"
+            onClick={() => setMenuOpen((o) => !o)}
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 gap-1 transition-all relative ${
+              menuOpen || isMoreRoute ? 'text-amber-600 font-bold' : 'text-slate-500 hover:text-slate-800'
+            }`}
+            aria-label="More admin navigation options"
+          >
+            <MoreHorizontal className={`w-5 h-5 ${menuOpen || isMoreRoute ? 'scale-110 stroke-[2.5]' : ''}`} />
+            <span className="text-[10px] leading-tight text-center">More</span>
+            {(menuOpen || isMoreRoute) && (
+              <span className="absolute bottom-1 w-6 h-1 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
+            )}
+          </button>
+        )}
       </div>
     </nav>
   );
@@ -280,6 +322,8 @@ function AppRoutes() {
       {/* Public customer booking & tracking routes */}
       <Route path="/book" element={<CustomerBooking />} />
       <Route path="/track" element={<TrackBooking />} />
+      <Route path="/terms" element={<Terms />} />
+      <Route path="/privacy" element={<Privacy />} />
       <Route path="/bookings/new" element={isAdmin ? <NewBooking /> : <CustomerBooking />} />
 
       {/* Admin Login: Accessible only if not logged in */}
@@ -299,23 +343,61 @@ function AppRoutes() {
   );
 }
 
+function LegalFooter() {
+  const location = useLocation();
+  const { isAdmin } = useAuth();
+  if (location.pathname === '/' && !isAdmin) return null;
+  if (location.pathname.includes('/print')) return null;
+
+  return (
+    <footer className={`no-print border-t border-slate-200/80 bg-white/80 px-4 pt-5 text-center text-xs text-slate-500 ${isAdmin ? 'pb-24 lg:pb-6' : 'pb-24 md:pb-6'}`}>
+      <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2.5">
+        <p>&copy; {new Date().getFullYear()} Amman Vessels Rental Shop. All rights reserved.</p>
+        <div className="flex items-center gap-4 font-semibold">
+          <Link to="/terms" className="hover:text-amber-700 transition-colors">
+            Terms &amp; Conditions
+          </Link>
+          <span className="text-slate-300">•</span>
+          <Link to="/privacy" className="hover:text-amber-700 transition-colors">
+            Privacy Policy
+          </Link>
+        </div>
+      </div>
+    </footer>
+  );
+}
+
+function AppShell() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const { isAdmin } = useAuth();
+  const location = useLocation();
+  const isPublicHome = location.pathname === '/' && !isAdmin;
+  const isPrintPage = location.pathname.includes('/print');
+
+  return (
+    <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden">
+      <ScrollToTop />
+      <Navbar open={menuOpen} setOpen={setMenuOpen} />
+      <main className={`flex-1 w-full ${isPrintPage ? 'pb-6' : isPublicHome ? 'pb-20 md:pb-0' : 'pb-6'}`}>
+        <AppRoutes />
+      </main>
+      <LegalFooter />
+      <BottomTabs menuOpen={menuOpen} setMenuOpen={setMenuOpen} />
+      <ToastContainer
+        position="top-center"
+        autoClose={2500}
+        theme="light"
+        toastClassName="text-sm rounded-2xl shadow-xl bg-white border border-slate-200 text-slate-800"
+      />
+    </div>
+  );
+}
+
 export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950">
-          <Navbar />
-          <main className="flex-1 w-full pb-28 md:pb-8">
-            <AppRoutes />
-          </main>
-          <BottomTabs />
-          <ToastContainer
-            position="top-center"
-            autoClose={2500}
-            theme="light"
-            toastClassName="text-sm rounded-2xl shadow-xl bg-white border border-slate-200 text-slate-800"
-          />
-        </div>
+        <AppShell />
       </BrowserRouter>
     </AuthProvider>
   );

@@ -20,7 +20,8 @@ import {
   IndianRupee,
   Layers,
   MapPin,
-  ExternalLink
+  ExternalLink,
+  ArrowLeft
 } from 'lucide-react';
 import { trackBookings, downloadPDF, getShopInfo } from '../services/api';
 
@@ -118,9 +119,18 @@ export default function TrackBooking() {
   };
 
   return (
-    <div className="max-w-4xl mx-auto px-4 sm:px-6 py-8 space-y-8">
+    <div className="max-w-4xl mx-auto px-3.5 sm:px-6 py-6 sm:py-8 space-y-6 sm:space-y-8">
       {/* ── HEADER BANNER ── */}
       <div className="text-center space-y-3">
+        <div className="flex justify-center sm:justify-start">
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Home / முகப்பு</span>
+          </Link>
+        </div>
         <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-100/80 border border-amber-300 text-amber-900 text-xs font-black tracking-wider uppercase shadow-sm">
           <Sparkles className="w-3.5 h-3.5 text-amber-600" />
           <span>முன்பதிவு நிலை அறிதல் • Instant Tracking</span>

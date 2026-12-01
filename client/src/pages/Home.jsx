@@ -119,6 +119,7 @@ export default function Home() {
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
   const timerRef = useRef(null);
+  const touchStartX = useRef(null);
 
   const handleQuickTrack = (e) => {
     e.preventDefault();
@@ -143,6 +144,22 @@ export default function Home() {
 
   const prevSlide = () => {
     setCurrentSlide((prev) => (prev - 1 + HERO_SLIDES.length) % HERO_SLIDES.length);
+  };
+
+  const handleHeroTouchStart = (e) => {
+    touchStartX.current = e.touches?.[0]?.clientX ?? null;
+  };
+
+  const handleHeroTouchEnd = (e) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches?.[0]?.clientX;
+    if (typeof endX !== 'number') return;
+    const diff = touchStartX.current - endX;
+    if (Math.abs(diff) >= 45) {
+      if (diff > 0) nextSlide();
+      else prevSlide();
+    }
+    touchStartX.current = null;
   };
 
   // Load inventory & shop details
@@ -191,9 +208,13 @@ export default function Home() {
       : DEFAULT_TICKER_ITEMS;
 
   return (
-    <div className="space-y-20 pb-16 overflow-hidden">
+    <div className="space-y-14 sm:space-y-20 pb-8 sm:pb-16 overflow-hidden">
       {/* ── HERO SECTION WITH SLIDING IMAGES ── */}
-      <section className="relative min-h-[580px] sm:min-h-[640px] lg:min-h-[700px] flex items-center justify-center overflow-hidden rounded-b-[3rem] shadow-2xl bg-slate-950">
+      <section
+        onTouchStart={handleHeroTouchStart}
+        onTouchEnd={handleHeroTouchEnd}
+        className="relative min-h-[580px] sm:min-h-[640px] lg:min-h-[700px] flex items-center justify-center overflow-hidden rounded-b-[2rem] sm:rounded-b-[3rem] shadow-2xl bg-slate-950"
+      >
         {/* Background Images with smooth fade transition */}
         {HERO_SLIDES.map((slide, idx) => (
           <div
@@ -214,7 +235,7 @@ export default function Home() {
         ))}
 
         {/* Hero Content Overlay */}
-        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 py-16 text-center sm:text-left flex flex-col justify-center min-h-[580px]">
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-20 sm:py-16 text-center sm:text-left flex flex-col justify-center min-h-[580px]">
           <div className="space-y-6">
             {/* Top Pill */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/50 backdrop-blur-xl border border-white/25 text-xs sm:text-sm font-semibold text-amber-300 shadow-lg">
@@ -293,10 +314,10 @@ export default function Home() {
           </div>
         </div>
 
-        {/* Carousel Navigation Arrows */}
+        {/* Carousel Navigation Arrows (Desktop/Tablet side arrows) */}
         <button
           onClick={prevSlide}
-          className="absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-slate-900/60 hover:bg-slate-900 border border-white/20 text-white flex items-center justify-center backdrop-blur-md transition-all z-20 group"
+          className="hidden sm:flex absolute left-3 sm:left-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-slate-900/60 hover:bg-slate-900 border border-white/20 text-white items-center justify-center backdrop-blur-md transition-all z-20 group"
           aria-label="Previous Slide"
         >
           <ChevronLeft className="w-6 h-6 group-hover:-translate-x-0.5 transition-transform" />
@@ -304,14 +325,22 @@ export default function Home() {
 
         <button
           onClick={nextSlide}
-          className="absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-slate-900/60 hover:bg-slate-900 border border-white/20 text-white flex items-center justify-center backdrop-blur-md transition-all z-20 group"
+          className="hidden sm:flex absolute right-3 sm:right-6 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-slate-900/60 hover:bg-slate-900 border border-white/20 text-white items-center justify-center backdrop-blur-md transition-all z-20 group"
           aria-label="Next Slide"
         >
           <ChevronRight className="w-6 h-6 group-hover:translate-x-0.5 transition-transform" />
         </button>
 
-        {/* Slide Indicators / Thumbnails */}
-        <div className="absolute bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20 bg-slate-950/60 px-4 py-2 rounded-full border border-white/10 backdrop-blur-md">
+        {/* Slide Indicators / Mobile Prev-Next Controls */}
+        <div className="absolute bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20 bg-slate-950/65 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/15 backdrop-blur-md">
+          <button
+            type="button"
+            onClick={prevSlide}
+            className="sm:hidden p-1 text-white/80 hover:text-amber-300"
+            aria-label="Previous Slide"
+          >
+            <ChevronLeft className="w-4 h-4" />
+          </button>
           {HERO_SLIDES.map((_, i) => (
             <button
               key={i}
@@ -324,6 +353,14 @@ export default function Home() {
               aria-label={`Go to slide ${i + 1}`}
             />
           ))}
+          <button
+            type="button"
+            onClick={nextSlide}
+            className="sm:hidden p-1 text-white/80 hover:text-amber-300"
+            aria-label="Next Slide"
+          >
+            <ChevronRight className="w-4 h-4" />
+          </button>
         </div>
       </section>
 
@@ -538,7 +575,7 @@ export default function Home() {
 
       {/* ── VESSEL CATALOGUE & SEARCH SECTION (NO PRICE, NO STOCK) ── */}
       <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-8 rounded-3xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-200/80 shadow-md">
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-5 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-200/80 shadow-md">
           <div className="space-y-2">
             <span className="text-xs font-bold uppercase tracking-wider text-amber-800">
               பாத்திரங்கள் பட்டியல்
@@ -551,7 +588,7 @@ export default function Home() {
             </p>
           </div>
 
-          <div className="w-full sm:w-auto min-w-[280px]">
+          <div className="w-full sm:w-auto sm:min-w-[280px]">
             <div className="relative">
               <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
@@ -767,6 +804,12 @@ export default function Home() {
                 <li>
                   <a href="#catalogue" className="hover:text-amber-600 transition-colors">Vessel Catalogue</a>
                 </li>
+                <li>
+                  <Link to="/terms" className="hover:text-amber-600 transition-colors">Terms &amp; Conditions</Link>
+                </li>
+                <li>
+                  <Link to="/privacy" className="hover:text-amber-600 transition-colors">Privacy Policy</Link>
+                </li>
               </ul>
             </div>
 
@@ -792,7 +835,18 @@ export default function Home() {
 
           {/* Bottom Bar with Copyright & ADMIN LOGIN EXCLUSIVELY HERE */}
           <div className="border-t border-slate-200 pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-            <p>© {new Date().getFullYear()} {shop.name}. All rights reserved.</p>
+            <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4 text-center sm:text-left">
+              <p>© {new Date().getFullYear()} {shop.name}. All rights reserved.</p>
+              <div className="flex items-center gap-3 font-semibold text-slate-600">
+                <Link to="/terms" className="hover:text-amber-600 transition-colors">
+                  Terms &amp; Conditions
+                </Link>
+                <span className="text-slate-300">•</span>
+                <Link to="/privacy" className="hover:text-amber-600 transition-colors">
+                  Privacy Policy
+                </Link>
+              </div>
+            </div>
 
             {/* ── ADMIN LOGIN (EXCLUSIVE TO FOOTER) ── */}
             <div>

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import { Lock, Mail, KeyRound, ArrowRight, ShieldCheck } from 'lucide-react';
+import { Lock, Mail, KeyRound, ArrowRight, ArrowLeft, ShieldCheck } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { loginAdmin } from '../services/api';
 
@@ -102,9 +102,18 @@ export default function Login() {
           </button>
         </form>
 
-        <div className="pt-2 text-center text-[11px] text-slate-500 flex items-center justify-center gap-1.5 relative z-10">
-          <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
-          <span>Protected by JWT Session Verification</span>
+        <div className="pt-2 text-center space-y-2 relative z-10">
+          <div className="text-[11px] text-slate-500 flex items-center justify-center gap-1.5">
+            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
+            <span>Protected by JWT Session Verification</span>
+          </div>
+          <Link
+            to="/"
+            className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 transition-colors"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" />
+            <span>Back to Home</span>
+          </Link>
         </div>
       </div>
     </div>

@@ -704,7 +704,14 @@ export default function CustomerBooking() {
             </button>
 
             <p className="text-[11px] text-slate-400 text-center mt-3">
-              🔒 Safe & verified reservation. You will instantly be directed to your tracking & invoice page.
+              🔒 Safe &amp; verified reservation. By submitting, you agree to our{' '}
+              <Link to="/terms" className="text-amber-700 hover:underline font-semibold">
+                Terms &amp; Conditions
+              </Link>{' '}
+              and{' '}
+              <Link to="/privacy" className="text-amber-700 hover:underline font-semibold">
+                Privacy Policy
+              </Link>.
             </p>
           </div>
         </div>

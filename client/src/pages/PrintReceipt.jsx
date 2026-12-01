@@ -103,19 +103,19 @@ export default function PrintReceipt() {
       {/* ── PRINT INVOICE CARD ── */}
       <div className="print-card bg-white rounded-3xl shadow-xl border border-slate-200/90 overflow-hidden">
         {/* Header Banner */}
-        <div className="avoid-break bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-5 sm:p-6 flex items-center justify-between gap-4 border-b border-amber-500/30">
-          <div className="flex items-center gap-4">
+        <div className="avoid-break bg-gradient-to-r from-slate-950 via-slate-900 to-slate-950 text-white p-4 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border-b border-amber-500/30">
+          <div className="flex items-center gap-3 sm:gap-4">
             <img
               src="/logo.png"
               alt="Shop Logo"
-              className="w-14 h-14 sm:w-16 sm:h-16 object-contain rounded-2xl drop-shadow-md bg-white/5 p-1 border border-white/10 shrink-0"
+              className="w-12 h-12 sm:w-16 sm:h-16 object-contain rounded-2xl drop-shadow-md bg-white/5 p-1 border border-white/10 shrink-0"
             />
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-2xl font-black tracking-tight text-white">
                 {shop.name}
               </h1>
               {shop.address && (
-                <p className="text-xs text-slate-300 mt-0.5">📍 {shop.address}</p>
+                <p className="text-xs text-slate-300 mt-0.5 break-words">📍 {shop.address}</p>
               )}
               {shop.phone && (
                 <p className="text-xs text-amber-400 font-semibold mt-0.5">📞 {shop.phone}</p>
@@ -123,16 +123,16 @@ export default function PrintReceipt() {
             </div>
           </div>
 
-          <div className="text-right">
+          <div className="sm:text-right">
             <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 uppercase tracking-wider">
               Rental Slip
             </span>
           </div>
         </div>
 
-        <div className="p-5 sm:p-6 space-y-4">
+        <div className="p-4 sm:p-6 space-y-4">
           {/* Order Metadata Row */}
-          <div className="avoid-break flex justify-between items-center gap-3 pb-3 border-b border-slate-200">
+          <div className="avoid-break flex flex-wrap justify-between items-center gap-3 pb-3 border-b border-slate-200">
             <div>
               <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Document</p>
               <h2 className="text-lg font-black text-slate-900">TAX & RENTAL INVOICE</h2>

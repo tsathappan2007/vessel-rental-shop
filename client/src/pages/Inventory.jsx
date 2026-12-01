@@ -640,44 +640,90 @@ export default function Inventory() {
             </div>
           </form>
 
-          {/* Availability Results Table */}
+          {/* Availability Results */}
           {availability && (
-            <div className="overflow-x-auto rounded-2xl border border-slate-200">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="bg-slate-50 text-left text-slate-500 uppercase tracking-wider font-bold">
-                    <th className="px-4 py-3">{t('item_name')}</th>
-                    <th className="px-3 py-3 text-center">{t('total_stock')}</th>
-                    <th className="px-3 py-3 text-center">{t('booked')}</th>
-                    <th className="px-3 py-3 text-center">{t('available')}</th>
-                    <th className="px-3 py-3 text-center">Rental (₹)</th>
-                    <th className="px-4 py-3 text-center">{t('status')}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {availability.map((a) => (
-                    <tr key={a._id} className={`hover:bg-slate-50/60 transition-colors ${a.isLow ? 'bg-rose-50/40' : ''}`}>
-                      <td className="px-4 py-2.5 font-semibold text-slate-800">{a.name}</td>
-                      <td className="px-3 py-2.5 text-center text-slate-600">{a.totalStock}</td>
-                      <td className="px-3 py-2.5 text-center font-bold text-amber-600">{a.bookedQty}</td>
-                      <td className="px-3 py-2.5 text-center font-bold text-emerald-700">{a.availableQty}</td>
-                      <td className="px-3 py-2.5 text-center text-slate-700">₹{a.pricePerUnit || 0}</td>
-                      <td className="px-4 py-2.5 text-center">
-                        {a.isLow ? (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
-                            <AlertTriangle className="w-3 h-3" /> Low Stock
-                          </span>
-                        ) : (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
-                            <CheckCircle2 className="w-3 h-3" /> Available
-                          </span>
-                        )}
-                      </td>
+            <>
+              {/* Desktop Table */}
+              <div className="hidden md:block overflow-x-auto rounded-2xl border border-slate-200">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 text-left text-slate-500 uppercase tracking-wider font-bold">
+                      <th className="px-4 py-3">{t('item_name')}</th>
+                      <th className="px-3 py-3 text-center">{t('total_stock')}</th>
+                      <th className="px-3 py-3 text-center">{t('booked')}</th>
+                      <th className="px-3 py-3 text-center">{t('available')}</th>
+                      <th className="px-3 py-3 text-center">Rental (₹)</th>
+                      <th className="px-4 py-3 text-center">{t('status')}</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {availability.map((a) => (
+                      <tr key={a._id} className={`hover:bg-slate-50/60 transition-colors ${a.isLow ? 'bg-rose-50/40' : ''}`}>
+                        <td className="px-4 py-2.5 font-semibold text-slate-800">{a.name}</td>
+                        <td className="px-3 py-2.5 text-center text-slate-600">{a.totalStock}</td>
+                        <td className="px-3 py-2.5 text-center font-bold text-amber-600">{a.bookedQty}</td>
+                        <td className="px-3 py-2.5 text-center font-bold text-emerald-700">{a.availableQty}</td>
+                        <td className="px-3 py-2.5 text-center text-slate-700">₹{a.pricePerUnit || 0}</td>
+                        <td className="px-4 py-2.5 text-center">
+                          {a.isLow ? (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200">
+                              <AlertTriangle className="w-3 h-3" /> Low Stock
+                            </span>
+                          ) : (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <CheckCircle2 className="w-3 h-3" /> Available
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile Availability Cards */}
+              <div className="md:hidden space-y-2.5">
+                {availability.map((a) => (
+                  <div
+                    key={a._id}
+                    className={`p-3 rounded-2xl border space-y-2 ${
+                      a.isLow ? 'bg-rose-50/50 border-rose-200' : 'bg-slate-50/70 border-slate-200'
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="font-bold text-slate-900 text-xs">{a.name}</p>
+                      {a.isLow ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-100 text-rose-800 border border-rose-200 shrink-0">
+                          <AlertTriangle className="w-3 h-3" /> Low
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 shrink-0">
+                          <CheckCircle2 className="w-3 h-3" /> OK
+                        </span>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-4 gap-1.5 text-center text-[11px]">
+                      <div className="p-1.5 rounded-lg bg-white border border-slate-100">
+                        <span className="block text-[9px] text-slate-400 font-semibold">Total</span>
+                        <span className="font-bold text-slate-700">{a.totalStock}</span>
+                      </div>
+                      <div className="p-1.5 rounded-lg bg-white border border-slate-100">
+                        <span className="block text-[9px] text-slate-400 font-semibold">Booked</span>
+                        <span className="font-bold text-amber-600">{a.bookedQty}</span>
+                      </div>
+                      <div className="p-1.5 rounded-lg bg-white border border-slate-100">
+                        <span className="block text-[9px] text-slate-400 font-semibold">Avail</span>
+                        <span className="font-bold text-emerald-700">{a.availableQty}</span>
+                      </div>
+                      <div className="p-1.5 rounded-lg bg-white border border-slate-100">
+                        <span className="block text-[9px] text-slate-400 font-semibold">Rate</span>
+                        <span className="font-bold text-slate-700">₹{a.pricePerUnit || 0}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </>
           )}
         </div>
       )}
