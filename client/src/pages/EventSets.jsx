@@ -441,14 +441,14 @@ function EventSetItemRow({ row, eventSetId, inventory, onUpdated }) {
         <input
           type="number"
           min="1"
-          max="50000"
+          max="500"
           value={quantity}
-          onChange={(e) => setQuantity(Math.max(1, parseInt(e.target.value, 10) || 1))}
+          onChange={(e) => setQuantity(Math.min(500, Math.max(1, parseInt(e.target.value, 10) || 1)))}
           className="w-full py-2 text-xs sm:text-sm text-center font-bold text-slate-900 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
         />
         <button
           type="button"
-          onClick={() => setQuantity((q) => Math.min(50000, (Number(q) || 1) + 1))}
+          onClick={() => setQuantity((q) => Math.min(500, (Number(q) || 1) + 1))}
           className="px-2.5 py-2 text-slate-600 hover:bg-slate-100 font-black text-xs"
         >
           +
@@ -824,9 +824,9 @@ export default function EventSets() {
                       <input
                         type="number"
                         min="1"
-                        max="50000"
+                        max="500"
                         value={newQty}
-                        onChange={(e) => setNewQty(Math.max(1, parseInt(e.target.value, 10) || 1))}
+                        onChange={(e) => setNewQty(Math.min(500, Math.max(1, parseInt(e.target.value, 10) || 1)))}
                         placeholder="Count"
                         className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2.5 text-xs sm:text-sm text-center font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
                       />

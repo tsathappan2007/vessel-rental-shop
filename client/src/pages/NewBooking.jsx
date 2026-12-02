@@ -24,6 +24,7 @@ import {
 } from 'lucide-react';
 import { getInventory, checkAvailability, createBooking } from '../services/api';
 import { calculateRentalDays } from '../utils/rentalDuration';
+import { MAX_ITEM_QUANTITY, getRemainingItemLimit, validateBookingItems } from '../utils/bookingValidation';
 
 const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Corporate', 'Other'];
 
@@ -59,8 +60,40 @@ export default function NewBooking() {
   const updateRow = (i, field, val) => {
     const updated = [...itemRows];
     updated[i] = { ...updated[i], [field]: val };
+    if (field === 'itemId' && val) {
+      const limit = getRemainingItemLimit(updated, i);
+      if ((Number(updated[i].quantity) || 1) > limit) {
+        updated[i].quantity = limit;
+        toast.warning(`Adjusted quantity to ${limit} (max ${MAX_ITEM_QUANTITY} per item)`);
+      }
+    }
     setItemRows(updated);
     setAvailability(null);
+  };
+
+  const handleQtyInput = (i, rawValue) => {
+    if (rawValue === '') {
+      updateRow(i, 'quantity', '');
+      return;
+    }
+    const parsed = parseInt(String(rawValue).replace(/[^0-9]/g, ''), 10);
+    if (Number.isNaN(parsed)) return;
+    const maxForRow = getRemainingItemLimit(itemRows, i);
+    if (parsed > maxForRow) {
+      toast.warning(`Maximum ${MAX_ITEM_QUANTITY} units allowed per vessel item`, { toastId: 'admin-max-qty-warn' });
+      updateRow(i, 'quantity', maxForRow);
+      return;
+    }
+    updateRow(i, 'quantity', parsed);
+  };
+
+  const handleQtyBlur = (i) => {
+    const num = Number(itemRows[i]?.quantity);
+    const maxForRow = getRemainingItemLimit(itemRows, i);
+    const normalized = !Number.isInteger(num) || num < 1 ? 1 : Math.min(maxForRow, num);
+    if (normalized !== itemRows[i]?.quantity) {
+      updateRow(i, 'quantity', normalized);
+    }
   };
 
   const getPrice = (id) => inventory.find((i) => i._id === id)?.pricePerUnit || 0;
@@ -128,11 +161,12 @@ export default function NewBooking() {
       toast.warning('Advance payment cannot exceed the total rental amount');
       return;
     }
-    const valid = itemRows.filter((r) => r.itemId && Number(r.quantity) > 0);
-    if (!valid.length) {
-      toast.warning('Add at least one vessel item before confirming booking');
+    const itemCheck = validateBookingItems(itemRows, inventory);
+    if (!itemCheck.valid) {
+      toast.warning(itemCheck.message);
       return;
     }
+    const valid = itemCheck.validItems;
 
     setSubmitting(true);
     try {
@@ -437,30 +471,43 @@ export default function NewBooking() {
                     {/* Quantity & Pricing Row */}
                     <div className="grid grid-cols-3 gap-2 text-xs pt-1">
                       <div>
-                        <span className="block text-slate-400 font-semibold mb-1 text-[11px]">Qty</span>
-                        <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
-                          <button
-                            type="button"
-                            onClick={() => updateRow(i, 'quantity', Math.max(1, (Number(row.quantity) || 1) - 1))}
-                            className="px-2 py-1 text-slate-500 hover:bg-slate-100 font-black text-xs active:scale-95"
-                          >
-                            -
-                          </button>
-                          <input
-                            type="number"
-                            min="1"
-                            value={row.quantity}
-                            onChange={(e) => updateRow(i, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
-                            className="w-full py-1 text-xs text-center font-bold text-slate-800 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                          />
-                          <button
-                            type="button"
-                            onClick={() => updateRow(i, 'quantity', (Number(row.quantity) || 1) + 1)}
-                            className="px-2 py-1 text-slate-500 hover:bg-slate-100 font-black text-xs active:scale-95"
-                          >
-                            +
-                          </button>
-                        </div>
+                        <span className="block text-slate-400 font-semibold mb-1 text-[11px]">
+                          Qty (Max {MAX_ITEM_QUANTITY})
+                        </span>
+                        {(() => {
+                          const rowMax = getRemainingItemLimit(itemRows, i);
+                          const qtyVal = Number(row.quantity) || 1;
+                          return (
+                            <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
+                              <button
+                                type="button"
+                                disabled={qtyVal <= 1}
+                                onClick={() => updateRow(i, 'quantity', Math.max(1, qtyVal - 1))}
+                                className="px-2 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95"
+                              >
+                                -
+                              </button>
+                              <input
+                                type="number"
+                                min="1"
+                                max={rowMax}
+                                step="1"
+                                value={row.quantity}
+                                onChange={(e) => handleQtyInput(i, e.target.value)}
+                                onBlur={() => handleQtyBlur(i)}
+                                className="w-full py-1 text-xs text-center font-bold text-slate-800 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                              />
+                              <button
+                                type="button"
+                                disabled={qtyVal >= rowMax}
+                                onClick={() => updateRow(i, 'quantity', Math.min(rowMax, qtyVal + 1))}
+                                className="px-2 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95"
+                              >
+                                +
+                              </button>
+                            </div>
+                          );
+                        })()}
                       </div>
 
                       <div>

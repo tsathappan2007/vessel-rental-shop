@@ -4,6 +4,7 @@ const Inventory = require('../models/Inventory.model');
 const { signReceiptToken, verifyReceiptToken } = require('../middleware/auth');
 const { sendNewBookingAlert, sendBalancePaymentAlert } = require('../utils/telegramNotifier');
 const { toUtcDayNumber, calculateRentalDays } = require('../utils/rentalDuration');
+const { MAX_ITEM_QUANTITY, parseStrictItemQuantity } = require('../utils/bookingValidation');
 
 // Helper: Escape regex special characters to prevent ReDoS
 function escapeRegex(text) {
@@ -174,7 +175,7 @@ exports.checkAvailability = async (req, res) => {
       }
       const alreadyBooked = bookedMap[reqItem.itemId] || 0;
       const available = Math.max(0, invItem.totalStock - alreadyBooked);
-      const needed = Math.min(50000, Math.max(0, Math.floor(Number(reqItem.quantity) || 0)));
+      const needed = parseStrictItemQuantity(reqItem.quantity) || 0;
       const canFulfill = available >= needed;
       const shortageQty = canFulfill ? 0 : needed - available;
 
@@ -314,20 +315,28 @@ exports.createBooking = async (req, res) => {
     const invMap = {};
     invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
-    // Server-side recalculate daily item totals and scale by billable rental days
+    // Server-side recalculate daily item totals and enforce per-item quantity limits (1..MAX_ITEM_QUANTITY)
     let serverDailyTotal = 0;
     const enrichedItems = [];
+    const totalQtyByItem = {};
     for (const item of items) {
       const inv = invMap[item.itemId];
       if (!inv) {
         return res.status(400).json({ success: false, message: 'One or more selected vessels are unavailable' });
       }
       const unitPrice = Number(inv.pricePerUnit || 0);
-      const quantity = Math.floor(Number(item.quantity));
-      if (!Number.isFinite(quantity) || quantity < 1 || quantity > 50000) {
+      const quantity = parseStrictItemQuantity(item.quantity);
+      if (!quantity) {
         return res.status(400).json({
           success: false,
-          message: `Invalid quantity for "${inv.name}". Must be between 1 and 50,000`,
+          message: `Invalid quantity for "${inv.name}". Must be a whole number between 1 and ${MAX_ITEM_QUANTITY}`,
+        });
+      }
+      totalQtyByItem[item.itemId] = (totalQtyByItem[item.itemId] || 0) + quantity;
+      if (totalQtyByItem[item.itemId] > MAX_ITEM_QUANTITY) {
+        return res.status(400).json({
+          success: false,
+          message: `Combined quantity for "${inv.name}" cannot exceed ${MAX_ITEM_QUANTITY} units`,
         });
       }
       const lineTotal = unitPrice * quantity;
@@ -527,21 +536,41 @@ exports.updateBooking = async (req, res) => {
       invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
       let serverDailyTotal = 0;
-      updates.items = req.body.items.map((item) => {
+      const totalQtyByItem = {};
+      const updatedItems = [];
+      for (const item of req.body.items) {
         const inv = invMap[item.itemId];
-        const unitPrice = inv ? Number(inv.pricePerUnit || 0) : 0;
-        const qty = Math.min(50000, Math.max(1, Math.floor(Number(item.quantity) || 1)));
+        if (!inv) {
+          return res.status(400).json({ success: false, message: 'One or more selected vessels were not found' });
+        }
+        const unitPrice = Number(inv.pricePerUnit || 0);
+        const qty = parseStrictItemQuantity(item.quantity);
+        if (!qty) {
+          return res.status(400).json({
+            success: false,
+            message: `Invalid quantity for "${inv.name}". Must be a whole number between 1 and ${MAX_ITEM_QUANTITY}`,
+          });
+        }
+        const idStr = String(item.itemId);
+        totalQtyByItem[idStr] = (totalQtyByItem[idStr] || 0) + qty;
+        if (totalQtyByItem[idStr] > MAX_ITEM_QUANTITY) {
+          return res.status(400).json({
+            success: false,
+            message: `Combined quantity for "${inv.name}" cannot exceed ${MAX_ITEM_QUANTITY} units`,
+          });
+        }
         const lineTotal = unitPrice * qty;
         serverDailyTotal += lineTotal;
-        return {
+        updatedItems.push({
           itemId: item.itemId,
-          itemName: inv ? inv.name : 'Unknown',
+          itemName: inv.name,
           quantity: qty,
           pricePerUnit: unitPrice,
           totalPrice: lineTotal,
           returnedQuantity: Math.min(qty, Math.max(0, Number(item.returnedQuantity || 0))),
-        };
-      });
+        });
+      }
+      updates.items = updatedItems;
       const updatedRentalDays = returnDate ? calculateRentalDays(eventDate, returnDate) : (existingBooking.rentalDays || 1);
       updates.rentalDays = updatedRentalDays;
       updates.totalAmount = serverDailyTotal * updatedRentalDays;

@@ -1,6 +1,7 @@
 const mongoose = require('mongoose');
 const EventSet = require('../models/EventSet.model');
 const Inventory = require('../models/Inventory.model');
+const { MAX_ITEM_QUANTITY, parseStrictItemQuantity } = require('../utils/bookingValidation');
 
 const DEFAULT_EVENT_SETS = [
   {
@@ -128,9 +129,9 @@ async function validateAndEnrichItems(rawItems) {
     if (!inv) {
       throw new Error('One or more selected inventory vessels were not found or are inactive');
     }
-    const qty = Math.floor(Number(row.quantity));
-    if (!Number.isFinite(qty) || qty < 1 || qty > 50000) {
-      throw new Error(`Invalid quantity for "${inv.name}". Must be between 1 and 50,000`);
+    const qty = parseStrictItemQuantity(row.quantity);
+    if (!qty) {
+      throw new Error(`Invalid quantity for "${inv.name}". Must be a whole number between 1 and ${MAX_ITEM_QUANTITY}`);
     }
     seen.add(idStr);
     enriched.push({
@@ -327,9 +328,9 @@ exports.addItemToEventSet = async (req, res) => {
       return res.status(400).json({ success: false, message: 'Valid vessel itemId is required' });
     }
 
-    const qty = Math.floor(Number(quantity));
-    if (!Number.isFinite(qty) || qty < 1 || qty > 50000) {
-      return res.status(400).json({ success: false, message: 'Quantity must be between 1 and 50,000' });
+    const qty = parseStrictItemQuantity(quantity);
+    if (!qty) {
+      return res.status(400).json({ success: false, message: `Quantity must be a whole number between 1 and ${MAX_ITEM_QUANTITY}` });
     }
 
     const eventSet = await EventSet.findById(req.params.id);
@@ -405,9 +406,9 @@ exports.updateItemInEventSet = async (req, res) => {
     }
 
     if (quantity !== undefined) {
-      const qty = Math.floor(Number(quantity));
-      if (!Number.isFinite(qty) || qty < 1 || qty > 50000) {
-        return res.status(400).json({ success: false, message: 'Quantity must be between 1 and 50,000' });
+      const qty = parseStrictItemQuantity(quantity);
+      if (!qty) {
+        return res.status(400).json({ success: false, message: `Quantity must be a whole number between 1 and ${MAX_ITEM_QUANTITY}` });
       }
       row.quantity = qty;
     }

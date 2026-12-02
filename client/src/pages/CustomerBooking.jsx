@@ -28,6 +28,7 @@ import {
 import { getInventory, createBooking, getShopInfo, getPublicEventSetById } from '../services/api';
 import LocalQrCode from '../components/LocalQrCode';
 import { calculateRentalDays } from '../utils/rentalDuration';
+import { MAX_ITEM_QUANTITY, getRemainingItemLimit, validateBookingItems } from '../utils/bookingValidation';
 
 const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Housewarming / Pooja', 'Corporate / Catering', 'Other'];
 
@@ -119,7 +120,39 @@ export default function CustomerBooking() {
   const updateRow = (i, field, val) => {
     const updated = [...itemRows];
     updated[i] = { ...updated[i], [field]: val };
+    if (field === 'itemId' && val) {
+      const limit = getRemainingItemLimit(updated, i);
+      if ((Number(updated[i].quantity) || 1) > limit) {
+        updated[i].quantity = limit;
+        toast.warning(`Adjusted quantity to ${limit} (max ${MAX_ITEM_QUANTITY} per item)`);
+      }
+    }
     setItemRows(updated);
+  };
+
+  const handleQtyInput = (i, rawValue) => {
+    if (rawValue === '') {
+      updateRow(i, 'quantity', '');
+      return;
+    }
+    const parsed = parseInt(String(rawValue).replace(/[^0-9]/g, ''), 10);
+    if (Number.isNaN(parsed)) return;
+    const maxForRow = getRemainingItemLimit(itemRows, i);
+    if (parsed > maxForRow) {
+      toast.warning(`Maximum ${MAX_ITEM_QUANTITY} units allowed per vessel item`, { toastId: 'max-qty-warn' });
+      updateRow(i, 'quantity', maxForRow);
+      return;
+    }
+    updateRow(i, 'quantity', parsed);
+  };
+
+  const handleQtyBlur = (i) => {
+    const num = Number(itemRows[i]?.quantity);
+    const maxForRow = getRemainingItemLimit(itemRows, i);
+    const normalized = !Number.isInteger(num) || num < 1 ? 1 : Math.min(maxForRow, num);
+    if (normalized !== itemRows[i]?.quantity) {
+      updateRow(i, 'quantity', normalized);
+    }
   };
 
   const getPrice = (id) => inventory.find((i) => i._id === id)?.pricePerUnit || 0;
@@ -159,11 +192,12 @@ export default function CustomerBooking() {
       toast.warning('Return date cannot be earlier than event date');
       return;
     }
-    const validItems = itemRows.filter((r) => r.itemId && Number(r.quantity) > 0);
-    if (!validItems.length) {
-      toast.warning('Please choose at least one vessel item for your booking');
+    const itemCheck = validateBookingItems(itemRows, inventory);
+    if (!itemCheck.valid) {
+      toast.warning(itemCheck.message);
       return;
     }
+    const validItems = itemCheck.validItems;
     if (paymentMode === 'UPI' && numericAdvance > grandTotal && grandTotal > 0) {
       toast.warning('Advance amount cannot exceed the total rental tariff');
       return;
@@ -473,28 +507,42 @@ export default function CustomerBooking() {
                     </div>
 
                     {/* Quantity counter */}
-                    <div className="sm:col-span-3 flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
-                      <button
-                        type="button"
-                        onClick={() => updateRow(i, 'quantity', Math.max(1, (Number(row.quantity) || 1) - 1))}
-                        className="px-3 py-2 text-slate-600 hover:bg-slate-100 font-black text-sm active:scale-95"
-                      >
-                        -
-                      </button>
-                      <input
-                        type="number"
-                        min="1"
-                        value={row.quantity}
-                        onChange={(e) => updateRow(i, 'quantity', Math.max(1, parseInt(e.target.value) || 1))}
-                        className="w-full py-2 text-xs sm:text-sm text-center font-bold text-slate-900 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => updateRow(i, 'quantity', (Number(row.quantity) || 1) + 1)}
-                        className="px-3 py-2 text-slate-600 hover:bg-slate-100 font-black text-sm active:scale-95"
-                      >
-                        +
-                      </button>
+                    <div className="sm:col-span-3 space-y-1">
+                      {(() => {
+                        const rowMax = getRemainingItemLimit(itemRows, i);
+                        const qtyVal = Number(row.quantity) || 1;
+                        return (
+                          <div className="flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
+                            <button
+                              type="button"
+                              disabled={qtyVal <= 1}
+                              onClick={() => updateRow(i, 'quantity', Math.max(1, qtyVal - 1))}
+                              className="px-3 py-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40 font-black text-sm active:scale-95"
+                            >
+                              -
+                            </button>
+                            <input
+                              type="number"
+                              min="1"
+                              max={rowMax}
+                              step="1"
+                              value={row.quantity}
+                              onChange={(e) => handleQtyInput(i, e.target.value)}
+                              onBlur={() => handleQtyBlur(i)}
+                              className="w-full py-2 text-xs sm:text-sm text-center font-bold text-slate-900 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                            />
+                            <button
+                              type="button"
+                              disabled={qtyVal >= rowMax}
+                              onClick={() => updateRow(i, 'quantity', Math.min(rowMax, qtyVal + 1))}
+                              className="px-3 py-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40 font-black text-sm active:scale-95"
+                            >
+                              +
+                            </button>
+                          </div>
+                        );
+                      })()}
+                      <p className="text-[10px] text-slate-400 text-center">Max {MAX_ITEM_QUANTITY} per item</p>
                     </div>
 
                     {/* Subtotal */}
