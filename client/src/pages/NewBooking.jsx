@@ -469,21 +469,21 @@ export default function NewBooking() {
                     </select>
 
                     {/* Quantity & Pricing Row */}
-                    <div className="grid grid-cols-3 gap-2 text-xs pt-1">
+                    <div className="grid grid-cols-3 gap-2 text-xs pt-1 items-end">
                       <div>
                         <span className="block text-slate-400 font-semibold mb-1 text-[11px]">
-                          Qty (Max {MAX_ITEM_QUANTITY})
+                          Qty
                         </span>
                         {(() => {
                           const rowMax = getRemainingItemLimit(itemRows, i);
                           const qtyVal = Number(row.quantity) || 1;
                           return (
-                            <div className="flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
+                            <div className="h-8 flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
                               <button
                                 type="button"
                                 disabled={qtyVal <= 1}
                                 onClick={() => updateRow(i, 'quantity', Math.max(1, qtyVal - 1))}
-                                className="px-2 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95"
+                                className="h-full px-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95 flex items-center justify-center"
                               >
                                 -
                               </button>
@@ -495,13 +495,13 @@ export default function NewBooking() {
                                 value={row.quantity}
                                 onChange={(e) => handleQtyInput(i, e.target.value)}
                                 onBlur={() => handleQtyBlur(i)}
-                                className="w-full py-1 text-xs text-center font-bold text-slate-800 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                className="w-full h-full text-xs text-center font-bold text-slate-800 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
                               />
                               <button
                                 type="button"
                                 disabled={qtyVal >= rowMax}
                                 onClick={() => updateRow(i, 'quantity', Math.min(rowMax, qtyVal + 1))}
-                                className="px-2 py-1 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95"
+                                className="h-full px-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95 flex items-center justify-center"
                               >
                                 +
                               </button>
@@ -512,14 +512,14 @@ export default function NewBooking() {
 
                       <div>
                         <span className="block text-slate-400 font-semibold mb-1 text-[11px]">Rate</span>
-                        <div className="w-full border border-slate-200/80 rounded-lg px-2 py-1 text-center font-bold text-slate-700 bg-white truncate">
+                        <div className="w-full h-8 border border-slate-200/80 rounded-lg px-2 flex items-center justify-center font-bold text-slate-700 bg-white truncate">
                           ₹{price}
                         </div>
                       </div>
 
                       <div>
                         <span className="block text-slate-400 font-semibold mb-1 text-[11px]">Subtotal</span>
-                        <div className="w-full border border-emerald-200 rounded-lg px-2 py-1 text-center font-black text-emerald-700 bg-emerald-50 truncate">
+                        <div className="w-full h-8 border border-emerald-200 rounded-lg px-2 flex items-center justify-center font-black text-emerald-700 bg-emerald-50 truncate">
                           ₹{sub.toLocaleString('en-IN')}
                         </div>
                       </div>

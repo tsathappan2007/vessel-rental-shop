@@ -495,7 +495,7 @@ export default function CustomerBooking() {
                       <select
                         value={row.itemId}
                         onChange={(e) => updateRow(i, 'itemId', e.target.value)}
-                        className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white font-medium text-slate-800 cursor-pointer"
+                        className="w-full h-11 border border-slate-200 rounded-xl px-3.5 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500 bg-white font-medium text-slate-800 cursor-pointer"
                       >
                         <option value="">-- Choose Vessel / Appliance --</option>
                         {inventory.map((item) => (
@@ -507,49 +507,44 @@ export default function CustomerBooking() {
                     </div>
 
                     {/* Quantity counter */}
-                    <div className="sm:col-span-3 space-y-1">
-                      {(() => {
-                        const rowMax = getRemainingItemLimit(itemRows, i);
-                        const qtyVal = Number(row.quantity) || 1;
-                        return (
-                          <div className="flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
-                            <button
-                              type="button"
-                              disabled={qtyVal <= 1}
-                              onClick={() => updateRow(i, 'quantity', Math.max(1, qtyVal - 1))}
-                              className="px-3 py-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40 font-black text-sm active:scale-95"
-                            >
-                              -
-                            </button>
-                            <input
-                              type="number"
-                              min="1"
-                              max={rowMax}
-                              step="1"
-                              value={row.quantity}
-                              onChange={(e) => handleQtyInput(i, e.target.value)}
-                              onBlur={() => handleQtyBlur(i)}
-                              className="w-full py-2 text-xs sm:text-sm text-center font-bold text-slate-900 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
-                            />
-                            <button
-                              type="button"
-                              disabled={qtyVal >= rowMax}
-                              onClick={() => updateRow(i, 'quantity', Math.min(rowMax, qtyVal + 1))}
-                              className="px-3 py-2 text-slate-600 hover:bg-slate-100 disabled:opacity-40 font-black text-sm active:scale-95"
-                            >
-                              +
-                            </button>
-                          </div>
-                        );
-                      })()}
-                      <p className="text-[10px] text-slate-400 text-center">Max {MAX_ITEM_QUANTITY} per item</p>
-                    </div>
+                    {(() => {
+                      const rowMax = getRemainingItemLimit(itemRows, i);
+                      const qtyVal = Number(row.quantity) || 1;
+                      return (
+                        <div className="sm:col-span-3 h-11 flex items-center border border-slate-200 rounded-xl bg-white overflow-hidden shadow-sm">
+                          <button
+                            type="button"
+                            disabled={qtyVal <= 1}
+                            onClick={() => updateRow(i, 'quantity', Math.max(1, qtyVal - 1))}
+                            className="h-full px-3 text-slate-600 hover:bg-slate-100 disabled:opacity-40 font-black text-sm active:scale-95 flex items-center justify-center"
+                          >
+                            -
+                          </button>
+                          <input
+                            type="number"
+                            min="1"
+                            max={rowMax}
+                            step="1"
+                            value={row.quantity}
+                            onChange={(e) => handleQtyInput(i, e.target.value)}
+                            onBlur={() => handleQtyBlur(i)}
+                            className="w-full h-full text-xs sm:text-sm text-center font-bold text-slate-900 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                          />
+                          <button
+                            type="button"
+                            disabled={qtyVal >= rowMax}
+                            onClick={() => updateRow(i, 'quantity', Math.min(rowMax, qtyVal + 1))}
+                            className="h-full px-3 text-slate-600 hover:bg-slate-100 disabled:opacity-40 font-black text-sm active:scale-95 flex items-center justify-center"
+                          >
+                            +
+                          </button>
+                        </div>
+                      );
+                    })()}
 
                     {/* Subtotal */}
-                    <div className="sm:col-span-2 text-right">
-                      <span className="text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 py-1.5 rounded-lg border border-emerald-200 block text-center truncate">
-                        ₹{sub.toLocaleString('en-IN')}
-                      </span>
+                    <div className="sm:col-span-2 h-11 text-xs font-black text-emerald-700 bg-emerald-50 px-2.5 rounded-xl border border-emerald-200 flex items-center justify-center truncate">
+                      ₹{sub.toLocaleString('en-IN')}
                     </div>
                   </div>
                 </div>
