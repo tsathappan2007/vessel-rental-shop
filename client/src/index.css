@@ -52,6 +52,27 @@
   100% { background-position: 200% 0; }
 }
 
+@keyframes flowLine {
+  0% { transform: translateX(-100%); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { transform: translateX(300%); opacity: 0; }
+}
+
+.animate-flow-line {
+  animation: flowLine 3.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-marquee,
+  .animate-float,
+  .animate-float-delayed,
+  .animate-pulse-glow,
+  .animate-flow-line {
+    animation: none !important;
+  }
+}
+
 .animate-marquee {
   display: flex;
   width: 200%;

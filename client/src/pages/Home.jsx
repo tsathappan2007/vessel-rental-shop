@@ -21,7 +21,8 @@ import {
   Soup,
   Coffee,
   Check,
-  ChefHat
+  ChefHat,
+  IndianRupee
 } from 'lucide-react';
 import { getInventory, getShopInfo, getPublicEventSets } from '../services/api';
 
@@ -118,8 +119,11 @@ export default function Home() {
   });
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
+  const [activeWorkStep, setActiveWorkStep] = useState(0);
+  const [workflowVisible, setWorkflowVisible] = useState(false);
   const timerRef = useRef(null);
   const touchStartX = useRef(null);
+  const workflowRef = useRef(null);
 
   const handleQuickTrack = (e) => {
     e.preventDefault();
@@ -136,6 +140,35 @@ export default function Home() {
     }, 4500);
 
     return () => clearInterval(timerRef.current);
+  }, []);
+
+  // Animate and spotlight 4-step workflow progression
+  useEffect(() => {
+    const stepTimer = setInterval(() => {
+      setActiveWorkStep((prev) => (prev + 1) % 4);
+    }, 2400);
+
+    const el = workflowRef.current;
+    let observer = null;
+    if (el && typeof IntersectionObserver !== 'undefined') {
+      observer = new IntersectionObserver(
+        ([entry]) => {
+          if (entry.isIntersecting) {
+            setWorkflowVisible(true);
+            observer.disconnect();
+          }
+        },
+        { threshold: 0.12 }
+      );
+      observer.observe(el);
+    } else {
+      setWorkflowVisible(true);
+    }
+
+    return () => {
+      clearInterval(stepTimer);
+      if (observer) observer.disconnect();
+    };
   }, []);
 
   const nextSlide = () => {
@@ -573,6 +606,115 @@ export default function Home() {
       </section>
       )}
 
+      {/* ── 4-STEP BOOKING WORKFLOW (ABOVE VESSEL CATALOGUE) ── */}
+      <section ref={workflowRef} className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
+        <div className="text-center space-y-2">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 border border-amber-300 text-amber-800 text-xs font-bold tracking-widest uppercase">
+            <Sparkles className="w-3.5 h-3.5 text-amber-600" />
+            <span>எளிய 4 படிகள்</span>
+          </div>
+          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
+            How Rental Booking Works
+          </h2>
+          <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
+            Hassle-free reservations with complete transparency from booking to return.
+          </p>
+        </div>
+
+        <div className="relative">
+          {/* Flowing animated connector track across desktop steps */}
+          <div className="hidden lg:block absolute top-14 left-12 right-12 h-1 rounded-full bg-slate-200/80 overflow-hidden z-0">
+            <div className="h-full w-1/3 bg-gradient-to-r from-transparent via-amber-500 to-transparent animate-flow-line" />
+          </div>
+
+          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+            {[
+              {
+                step: '01',
+                title: 'Pick Event Date',
+                tamil: 'தேதி தேர்வு',
+                desc: 'Select your event date, mandatory return date, and venue address.',
+                Icon: Calendar,
+              },
+              {
+                step: '02',
+                title: 'Choose Vessels',
+                tamil: 'பாத்திரங்கள் தேர்வு',
+                desc: 'Select exact counts from our live cooking, serving, and event inventory.',
+                Icon: ChefHat,
+              },
+              {
+                step: '03',
+                title: 'Confirm Booking',
+                tamil: 'முன்பதிவு உறுதி',
+                desc: 'Pay advance via UPI or store cash and get your dynamic PDF receipt.',
+                Icon: CheckCircle2,
+              },
+              {
+                step: '04',
+                title: 'Return & Settle',
+                tamil: 'திரும்ப ஒப்படைப்பு',
+                desc: 'Return vessels post-event and pay any balance via UPI or in store.',
+                Icon: IndianRupee,
+              },
+            ].map((s, idx) => {
+              const Icon = s.Icon;
+              const isHighlighted = activeWorkStep === idx;
+              return (
+                <div
+                  key={idx}
+                  onMouseEnter={() => setActiveWorkStep(idx)}
+                  style={{ transitionDelay: `${idx * 110}ms` }}
+                  className={`relative p-6 rounded-3xl bg-white border transition-all duration-500 group overflow-hidden ${
+                    workflowVisible ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-6'
+                  } ${
+                    isHighlighted
+                      ? 'border-amber-400 shadow-xl shadow-amber-500/10 -translate-y-1.5 ring-2 ring-amber-400/20'
+                      : 'border-slate-200/90 shadow-md hover:border-amber-400 hover:shadow-xl hover:-translate-y-1'
+                  }`}
+                >
+                  <div
+                    className={`text-5xl font-black absolute top-3 right-4 select-none transition-colors duration-300 ${
+                      isHighlighted ? 'text-amber-200/70' : 'text-slate-100 group-hover:text-amber-100/70'
+                    }`}
+                  >
+                    {s.step}
+                  </div>
+
+                  <div className="flex items-center gap-2.5 mb-3">
+                    <div
+                      className={`w-10 h-10 rounded-2xl flex items-center justify-center border transition-all duration-300 ${
+                        isHighlighted
+                          ? 'bg-gradient-to-br from-amber-500 to-amber-600 text-white border-amber-500 scale-110 -rotate-3 shadow-md shadow-amber-500/30'
+                          : 'bg-amber-50 text-amber-700 border-amber-200 group-hover:scale-110 group-hover:bg-amber-500 group-hover:text-white'
+                      }`}
+                    >
+                      <Icon className="w-5 h-5" />
+                    </div>
+
+                    <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200">
+                      Step {s.step} • {s.tamil}
+                    </span>
+                  </div>
+
+                  <h3 className="text-lg font-bold text-slate-900 mb-2">{s.title}</h3>
+                  <p className="text-xs text-slate-600 leading-relaxed">{s.desc}</p>
+
+                  {/* Bottom active progress indicator */}
+                  <div className="mt-4 h-1 w-full bg-slate-100 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full bg-gradient-to-r from-amber-400 to-amber-600 transition-all duration-500 ${
+                        isHighlighted ? 'w-full' : 'w-0 group-hover:w-full'
+                      }`}
+                    />
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
       {/* ── VESSEL CATALOGUE & SEARCH SECTION (NO PRICE, NO STOCK) ── */}
       <section id="catalogue" className="max-w-7xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 p-5 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-50 via-orange-50 to-amber-100/60 border border-amber-200/80 shadow-md">
@@ -669,64 +811,6 @@ export default function Home() {
             ))}
           </div>
         )}
-      </section>
-
-      {/* ── 4-STEP BOOKING WORKFLOW ── */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 space-y-10">
-        <div className="text-center space-y-2">
-          <span className="text-xs uppercase font-bold tracking-widest text-amber-800">
-            எளிய 4 படிகள்
-          </span>
-          <h2 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-            How Rental Booking Works
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
-            Hassle-free reservations with complete transparency from booking to return.
-          </p>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-          {[
-            {
-              step: '01',
-              title: 'Pick Event Date',
-              tamil: 'தேதி தேர்வு',
-              desc: 'Select your event date and return date for your celebration.',
-            },
-            {
-              step: '02',
-              title: 'Choose Vessels',
-              tamil: 'பாத்திரங்கள் தேர்வு',
-              desc: 'Select exact counts from our live cooking, serving, and event inventory.',
-            },
-            {
-              step: '03',
-              title: 'Confirm Booking',
-              tamil: 'முன்பதிவு உறுதி',
-              desc: 'Confirm your reservation with immediate dynamic PDF receipt.',
-            },
-            {
-              step: '04',
-              title: 'Return & Settle',
-              tamil: 'திரும்ப ஒப்படைப்பு',
-              desc: 'Return vessels post-event with easy unit verification and final settlement.',
-            },
-          ].map((s, idx) => (
-            <div
-              key={idx}
-              className="relative p-6 rounded-3xl bg-white border border-slate-200/90 hover:border-amber-400 shadow-md hover:shadow-xl transition-all duration-300 group overflow-hidden hover:-translate-y-1"
-            >
-              <div className="text-5xl font-black text-slate-100 absolute top-3 right-4 select-none group-hover:text-amber-100/50 transition-colors">
-                {s.step}
-              </div>
-              <span className="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-800 border border-amber-200 mb-3">
-                Step {s.step} • {s.tamil}
-              </span>
-              <h3 className="text-lg font-bold text-slate-900 mb-2">{s.title}</h3>
-              <p className="text-xs text-slate-600 leading-relaxed">{s.desc}</p>
-            </div>
-          ))}
-        </div>
       </section>
 
       {/* ── LOCATION & DIRECT CALL HERO BANNER ── */}
