@@ -246,7 +246,7 @@ export default function Home() {
       <section
         onTouchStart={handleHeroTouchStart}
         onTouchEnd={handleHeroTouchEnd}
-        className="relative min-h-[580px] sm:min-h-[640px] lg:min-h-[700px] flex items-center justify-center overflow-hidden rounded-b-[2rem] sm:rounded-b-[3rem] shadow-2xl bg-slate-950"
+        className="relative min-h-screen min-h-[100dvh] flex items-center justify-center overflow-hidden shadow-2xl bg-slate-950"
       >
         {/* Background Images with smooth fade transition */}
         {HERO_SLIDES.map((slide, idx) => (
@@ -268,7 +268,7 @@ export default function Home() {
         ))}
 
         {/* Hero Content Overlay */}
-        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-20 sm:pt-28 sm:pb-16 text-center sm:text-left flex flex-col justify-center min-h-[580px]">
+        <div className="relative z-10 w-full max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-32 md:pt-28 md:pb-24 text-center sm:text-left flex flex-col justify-center">
           <div className="space-y-6">
             {/* Top Pill */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/50 backdrop-blur-xl border border-white/25 text-xs sm:text-sm font-semibold text-amber-300 shadow-lg">
@@ -365,7 +365,7 @@ export default function Home() {
         </button>
 
         {/* Slide Indicators / Mobile Prev-Next Controls */}
-        <div className="absolute bottom-5 sm:bottom-6 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20 bg-slate-950/65 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/15 backdrop-blur-md">
+        <div className="absolute bottom-20 md:bottom-7 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20 bg-slate-950/65 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full border border-white/15 backdrop-blur-md">
           <button
             type="button"
             onClick={prevSlide}
