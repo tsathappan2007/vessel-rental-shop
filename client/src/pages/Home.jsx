@@ -268,7 +268,7 @@ export default function Home() {
         ))}
 
         {/* Hero Content Overlay */}
-        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-12 pb-20 sm:py-16 text-center sm:text-left flex flex-col justify-center min-h-[580px]">
+        <div className="relative z-10 max-w-5xl mx-auto px-4 sm:px-6 pt-24 pb-20 sm:pt-28 sm:pb-16 text-center sm:text-left flex flex-col justify-center min-h-[580px]">
           <div className="space-y-6">
             {/* Top Pill */}
             <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-slate-950/50 backdrop-blur-xl border border-white/25 text-xs sm:text-sm font-semibold text-amber-300 shadow-lg">

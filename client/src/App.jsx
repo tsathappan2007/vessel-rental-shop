@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useRef, useCallback } from 'react';
 import { BrowserRouter, Routes, Route, NavLink, Link, useLocation, Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ToastContainer } from 'react-toastify';
@@ -53,12 +53,18 @@ const NAV_LINKS = (t, isAdmin) => {
   ];
 };
 
-function Navbar({ open, setOpen }) {
+function Navbar({ open, setOpen, isPublicHome }) {
   const { t } = useTranslation();
   const [scrolled, setScrolled] = useState(false);
   const location = useLocation();
   const { isAdmin, logout, alerts } = useAuth();
   const bookingBadge = isAdmin ? (alerts?.unseenCount || 0) + (alerts?.pendingUpiCount || 0) : 0;
+
+  const navContainerRef = useRef(null);
+  const linkRefs = useRef([]);
+  const [hoveredIndex, setHoveredIndex] = useState(null);
+  const [activePill, setActivePill] = useState({ left: 0, width: 0, height: 0, top: 0, visible: false });
+  const [hoverPill, setHoverPill] = useState({ left: 0, width: 0, height: 0, top: 0, visible: false });
 
   useEffect(() => {
     setOpen(false);
@@ -72,139 +78,261 @@ function Navbar({ open, setOpen }) {
 
   const links = NAV_LINKS(t, isAdmin);
 
+  const activeIndex = links.findIndex((l) => {
+    if (l.end) return location.pathname === l.to;
+    if (!isAdmin && l.to === '/book' && location.pathname === '/bookings/new') return true;
+    return location.pathname.startsWith(l.to);
+  });
+
+  const measureLink = useCallback((index) => {
+    const container = navContainerRef.current;
+    const el = linkRefs.current[index];
+    if (!container || !el || index < 0) return null;
+    return {
+      left: el.offsetLeft,
+      top: el.offsetTop,
+      width: el.offsetWidth,
+      height: el.offsetHeight,
+      visible: true,
+    };
+  }, []);
+
+  const syncActivePill = useCallback(() => {
+    const rect = measureLink(activeIndex);
+    if (rect) {
+      setActivePill(rect);
+    } else {
+      setActivePill((prev) => ({ ...prev, visible: false }));
+    }
+  }, [activeIndex, measureLink]);
+
+  useLayoutEffect(() => {
+    const raf = requestAnimationFrame(syncActivePill);
+    return () => cancelAnimationFrame(raf);
+  }, [syncActivePill, links.length, bookingBadge, isAdmin, location.pathname]);
+
+  useEffect(() => {
+    const container = navContainerRef.current;
+    if (!container) return undefined;
+    const onResize = () => syncActivePill();
+    window.addEventListener('resize', onResize);
+    let observer;
+    if (typeof ResizeObserver !== 'undefined') {
+      observer = new ResizeObserver(onResize);
+      observer.observe(container);
+    }
+    document.fonts?.ready?.then(onResize).catch(() => {});
+    return () => {
+      window.removeEventListener('resize', onResize);
+      observer?.disconnect();
+    };
+  }, [syncActivePill]);
+
+  useLayoutEffect(() => {
+    if (hoveredIndex === null) {
+      const activeRect = measureLink(activeIndex);
+      if (activeRect) {
+        setHoverPill({ ...activeRect, visible: false });
+      } else {
+        setHoverPill((prev) => ({ ...prev, visible: false }));
+      }
+      return;
+    }
+    const rect = measureLink(hoveredIndex);
+    if (rect) {
+      setHoverPill(rect);
+    }
+  }, [hoveredIndex, activeIndex, measureLink, links.length, bookingBadge]);
+
   return (
     <>
       <header
-        className={`sticky top-0 z-40 no-print transition-all duration-300 ${
-          scrolled
-            ? 'bg-white/90 backdrop-blur-xl border-b border-slate-200/80 shadow-md py-2.5'
-            : 'bg-white border-b border-slate-200/60 py-3.5'
-        }`}
+        className={`${
+          isPublicHome ? 'fixed top-0 left-0 right-0' : 'sticky top-0'
+        } z-40 no-print px-3 sm:px-6 pt-2.5 sm:pt-3 pb-1 pointer-events-none transition-all duration-300`}
       >
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 flex items-center justify-between">
-          {/* Logo / Brand */}
-          <NavLink to="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
-            <div className="relative w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
-              <img
-                src="/logo.png"
-                alt="Amman Vessels Logo"
-                className="w-9 h-9 sm:w-10 sm:h-10 object-contain drop-shadow-sm"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="font-black text-sm sm:text-base md:text-lg tracking-tight text-slate-900 group-hover:text-amber-600 transition-colors truncate max-w-[235px] sm:max-w-none">
-                  {t('shop_name')}
-                </span>
-                <span className="hidden sm:inline-block px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
-                  {isAdmin ? 'ADMIN' : 'RENTALS'}
-                </span>
+        <div
+          className={`pointer-events-auto max-w-7xl mx-auto px-3.5 sm:px-5 rounded-2xl sm:rounded-full transition-all duration-300 backdrop-blur-2xl backdrop-saturate-150 border ${
+            scrolled
+              ? 'bg-white/80 border-white/75 shadow-[0_12px_36px_rgba(15,23,42,0.14)] py-2'
+              : 'bg-white/65 border-white/60 shadow-[0_8px_32px_rgba(15,23,42,0.10)] py-2.5 sm:py-3'
+          }`}
+        >
+          <div className="flex items-center justify-between gap-3">
+            {/* Logo / Brand */}
+            <NavLink to="/" className="flex items-center gap-2.5 sm:gap-3 group min-w-0">
+              <div className="relative w-9 h-9 sm:w-10 sm:h-10 flex-shrink-0 flex items-center justify-center group-hover:scale-105 transition-transform duration-300">
+                <img
+                  src="/logo.png"
+                  alt="Amman Vessels Logo"
+                  className="w-9 h-9 sm:w-10 sm:h-10 object-contain drop-shadow-sm"
+                />
               </div>
-              <p className="text-[10px] text-slate-500 tracking-wider uppercase font-semibold hidden sm:block">
-                Devakottai • Catering & Event Vessels
-              </p>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="font-black text-sm sm:text-base md:text-lg tracking-tight text-slate-900 group-hover:text-amber-600 transition-colors truncate max-w-[235px] sm:max-w-none">
+                    {t('shop_name')}
+                  </span>
+                  <span className="hidden sm:inline-block px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-100/90 text-amber-800 border border-amber-200/80">
+                    {isAdmin ? 'ADMIN' : 'RENTALS'}
+                  </span>
+                </div>
+                <p className="text-[10px] text-slate-600 tracking-wider uppercase font-semibold hidden sm:block">
+                  Devakottai • Catering &amp; Event Vessels
+                </p>
+              </div>
+            </NavLink>
+
+            {/* Desktop Glassmorphic Navigation Track */}
+            <div className={`hidden ${isAdmin ? 'lg:flex' : 'md:flex'} items-center gap-2`}>
+              <div
+                ref={navContainerRef}
+                onMouseLeave={() => setHoveredIndex(null)}
+                className="relative flex items-center gap-1 p-1 rounded-full bg-white/55 backdrop-blur-xl border border-white/80 shadow-[inset_0_1px_1px_rgba(255,255,255,0.9),0_4px_18px_rgba(15,23,42,0.06)]"
+              >
+                {/* Hover Encircled Pill */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    left: `${hoverPill.left}px`,
+                    top: `${hoverPill.top}px`,
+                    width: `${hoverPill.width}px`,
+                    height: `${hoverPill.height}px`,
+                  }}
+                  className={`pointer-events-none absolute z-0 rounded-full transition-all duration-300 ease-out ${
+                    hoverPill.visible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+                  } ${
+                    hoveredIndex === activeIndex
+                      ? 'ring-2 ring-amber-400/80 bg-amber-400/15 shadow-[0_0_20px_rgba(245,158,11,0.35)]'
+                      : 'bg-amber-500/10 border border-amber-500/50 shadow-[0_0_16px_rgba(245,158,11,0.18)] backdrop-blur-md'
+                  }`}
+                />
+
+                {/* Active Encircled Pill (stays behind clicked/active route) */}
+                <span
+                  aria-hidden="true"
+                  style={{
+                    left: `${activePill.left}px`,
+                    top: `${activePill.top}px`,
+                    width: `${activePill.width}px`,
+                    height: `${activePill.height}px`,
+                  }}
+                  className={`pointer-events-none absolute z-0 rounded-full bg-gradient-to-r from-amber-500 to-amber-600 shadow-md shadow-amber-500/30 ring-1 ring-amber-300/60 transition-all duration-300 ease-out ${
+                    activePill.visible ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+                  }`}
+                />
+
+                {links.map((l, idx) => {
+                  const Icon = l.icon;
+                  const isActive = idx === activeIndex;
+                  const isHovered = idx === hoveredIndex;
+                  return (
+                    <NavLink
+                      key={l.to}
+                      ref={(el) => {
+                        linkRefs.current[idx] = el;
+                      }}
+                      to={l.to}
+                      end={l.end}
+                      onMouseEnter={() => setHoveredIndex(idx)}
+                      onFocus={() => setHoveredIndex(idx)}
+                      onBlur={() => setHoveredIndex(null)}
+                      className={`relative z-10 px-3.5 py-2 rounded-full text-xs sm:text-sm transition-colors duration-200 flex items-center gap-2 whitespace-nowrap ${
+                        isActive
+                          ? 'text-white font-bold'
+                          : isHovered
+                          ? 'text-amber-900 font-semibold'
+                          : l.highlight
+                          ? 'text-amber-700 font-bold'
+                          : 'text-slate-700 hover:text-slate-900 font-semibold'
+                      }`}
+                    >
+                      <Icon className="w-4 h-4" />
+                      <span>{l.label}</span>
+                      {l.to === '/bookings' && bookingBadge > 0 && (
+                        <span
+                          className={`ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black leading-none shadow-sm ${
+                            isActive ? 'bg-white text-rose-600' : 'bg-rose-600 text-white animate-pulse'
+                          }`}
+                        >
+                          {bookingBadge}
+                        </span>
+                      )}
+                    </NavLink>
+                  );
+                })}
+              </div>
+
+              {/* Admin Logout */}
+              {isAdmin && (
+                <button
+                  onClick={logout}
+                  className="px-3.5 py-2 rounded-full bg-rose-50/85 backdrop-blur-md border border-rose-200/80 text-rose-700 hover:bg-rose-100 hover:text-rose-800 text-xs font-semibold transition-all duration-200 flex items-center gap-1.5 shadow-sm"
+                  title="Log out from Admin"
+                >
+                  <LogOut className="w-3.5 h-3.5" />
+                  <span>Logout</span>
+                </button>
+              )}
             </div>
-          </NavLink>
 
-          {/* Desktop Navigation */}
-          <div className={`hidden ${isAdmin ? 'lg:flex' : 'md:flex'} items-center gap-1.5`}>
-            {links.map((l) => {
-              const Icon = l.icon;
-              return (
-                <NavLink
-                  key={l.to}
-                  to={l.to}
-                  end={l.end}
-                  className={({ isActive }) =>
-                    `relative px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold transition-all duration-200 flex items-center gap-2 whitespace-nowrap ${
-                      l.highlight
-                        ? isActive
-                          ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25 font-bold'
-                          : 'bg-gradient-to-r from-amber-500 to-amber-600 hover:from-amber-600 hover:to-amber-700 text-white shadow-md font-bold'
-                        : isActive
-                        ? 'bg-slate-100 text-slate-900 font-bold border border-slate-200/80 shadow-sm'
-                        : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/80'
-                    }`
-                  }
-                >
-                  <Icon className="w-4 h-4" />
-                  <span>{l.label}</span>
-                  {l.to === '/bookings' && bookingBadge > 0 && (
-                    <span className="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white leading-none shadow-sm animate-pulse">
-                      {bookingBadge}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
-
-            {/* Admin Logout */}
-            {isAdmin && (
+            {/* Mobile Right Controls */}
+            <div className={`flex ${isAdmin ? 'lg:hidden' : 'md:hidden'} items-center gap-2`}>
               <button
-                onClick={logout}
-                className="ml-1 px-3 py-1.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 hover:bg-rose-100 hover:text-rose-800 text-xs font-semibold transition-all duration-200 flex items-center gap-1.5"
-                title="Log out from Admin"
+                onClick={() => setOpen((o) => !o)}
+                className="p-2 rounded-full bg-white/70 hover:bg-white text-slate-700 border border-white/80 shadow-sm backdrop-blur-md transition-all"
+                aria-label="Toggle navigation menu"
               >
-                <LogOut className="w-3.5 h-3.5" />
-                <span>Logout</span>
+                {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
               </button>
-            )}
+            </div>
           </div>
 
-          {/* Mobile Right Controls */}
-          <div className={`flex ${isAdmin ? 'lg:hidden' : 'md:hidden'} items-center gap-2`}>
-            <button
-              onClick={() => setOpen((o) => !o)}
-              className="p-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition-all"
-              aria-label="Toggle navigation menu"
+          {/* Mobile dropdown drawer */}
+          {open && (
+            <div
+              className={`${
+                isAdmin ? 'lg:hidden' : 'md:hidden'
+              } mt-2.5 border-t border-slate-200/60 pt-3 pb-2 space-y-1.5 max-h-[calc(100dvh-5.5rem)] overflow-y-auto`}
             >
-              {open ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-            </button>
-          </div>
-        </div>
+              {links.map((l) => {
+                const Icon = l.icon;
+                return (
+                  <NavLink
+                    key={l.to}
+                    to={l.to}
+                    end={l.end}
+                    className={({ isActive }) =>
+                      `flex items-center gap-3 px-4 py-3 rounded-full text-sm font-semibold transition-all duration-200 ${
+                        isActive
+                          ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold shadow-md shadow-amber-500/25'
+                          : 'text-slate-700 hover:bg-amber-500/10 hover:text-amber-900 border border-transparent hover:border-amber-400/40'
+                      }`
+                    }
+                  >
+                    <Icon className="w-5 h-5" />
+                    <span>{l.label}</span>
+                    {l.to === '/bookings' && bookingBadge > 0 && (
+                      <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">
+                        {bookingBadge}
+                      </span>
+                    )}
+                  </NavLink>
+                );
+              })}
 
-        {/* Mobile dropdown drawer */}
-        {open && (
-          <div className={`${isAdmin ? 'lg:hidden' : 'md:hidden'} border-t border-slate-200 px-4 pt-3 pb-4 space-y-1.5 bg-white shadow-xl max-h-[calc(100dvh-4.5rem)] overflow-y-auto`}>
-            {links.map((l) => {
-              const Icon = l.icon;
-              return (
-                <NavLink
-                  key={l.to}
-                  to={l.to}
-                  end={l.end}
-                  className={({ isActive }) =>
-                    `flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition-all duration-200 ${
-                      l.highlight
-                        ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white font-bold shadow-md'
-                        : isActive
-                        ? 'bg-slate-100 text-slate-900 font-bold border border-slate-200'
-                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
-                    }`
-                  }
+              {isAdmin && (
+                <button
+                  onClick={logout}
+                  className="w-full flex items-center gap-3 px-4 py-3 rounded-full text-sm font-semibold text-rose-700 bg-rose-50/90 border border-rose-200 mt-2"
                 >
-                  <Icon className="w-5 h-5" />
-                  <span>{l.label}</span>
-                  {l.to === '/bookings' && bookingBadge > 0 && (
-                    <span className="ml-auto px-2 py-0.5 rounded-full text-[10px] font-black bg-rose-600 text-white">
-                      {bookingBadge}
-                    </span>
-                  )}
-                </NavLink>
-              );
-            })}
-
-            {isAdmin && (
-              <button
-                onClick={logout}
-                className="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold text-rose-700 bg-rose-50 border border-rose-200 mt-2"
-              >
-                <LogOut className="w-5 h-5" />
-                <span>Logout from Admin</span>
-              </button>
-            )}
-          </div>
-        )}
+                  <LogOut className="w-5 h-5" />
+                  <span>Logout from Admin</span>
+                </button>
+              )}
+            </div>
+          )}
+        </div>
       </header>
     </>
   );
@@ -243,8 +371,8 @@ function BottomTabs({ menuOpen, setMenuOpen }) {
     ['/event-sets', '/advance-settings'].some((p) => location.pathname.startsWith(p));
 
   return (
-    <nav className={`${isAdmin ? 'lg:hidden' : 'md:hidden'} fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-xl border-t border-slate-200 shadow-2xl no-print pb-[max(env(safe-area-inset-bottom),6px)]`}>
-      <div className="flex">
+    <nav className={`${isAdmin ? 'lg:hidden' : 'md:hidden'} fixed bottom-0 left-0 right-0 z-40 bg-white/75 backdrop-blur-2xl backdrop-saturate-150 border-t border-white/60 shadow-[0_-8px_30px_rgba(15,23,42,0.08)] no-print pb-[max(env(safe-area-inset-bottom),6px)]`}>
+      <div className="flex px-1.5 pt-1">
         {visibleLinks.map((l) => {
           const Icon = l.icon;
           const isActive = l.end
@@ -255,22 +383,25 @@ function BottomTabs({ menuOpen, setMenuOpen }) {
               key={l.to}
               to={l.to}
               end={l.end}
-              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 gap-1 transition-all relative ${
-                isActive ? 'text-amber-600 font-bold' : 'text-slate-500 hover:text-slate-800'
+              className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 sm:py-2 px-1 gap-0.5 transition-all relative rounded-full ${
+                isActive ? 'text-amber-700 font-bold' : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              <div className="relative">
-                <Icon className={`w-5 h-5 transition-transform ${isActive ? 'scale-110 stroke-[2.5]' : ''}`} />
+              <div
+                className={`relative px-3 py-1 rounded-full transition-all duration-300 ${
+                  isActive
+                    ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25'
+                    : 'hover:bg-amber-500/10'
+                }`}
+              >
+                <Icon className={`w-4 h-4 sm:w-5 sm:h-5 transition-transform ${isActive ? 'scale-105 stroke-[2.25]' : ''}`} />
                 {l.to === '/bookings' && bookingBadge > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-600 text-white leading-none">
+                  <span className="absolute -top-1 -right-1.5 px-1.5 py-0.5 rounded-full text-[9px] font-black bg-rose-600 text-white leading-none">
                     {bookingBadge}
                   </span>
                 )}
               </div>
               <span className="text-[10px] leading-tight text-center truncate max-w-full">{l.label}</span>
-              {isActive && (
-                <span className="absolute bottom-1 w-6 h-1 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
-              )}
             </NavLink>
           );
         })}
@@ -279,16 +410,21 @@ function BottomTabs({ menuOpen, setMenuOpen }) {
           <button
             type="button"
             onClick={() => setMenuOpen((o) => !o)}
-            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-2 sm:py-2.5 px-1 gap-1 transition-all relative ${
-              menuOpen || isMoreRoute ? 'text-amber-600 font-bold' : 'text-slate-500 hover:text-slate-800'
+            className={`flex-1 min-w-0 flex flex-col items-center justify-center py-1.5 sm:py-2 px-1 gap-0.5 transition-all relative rounded-full ${
+              menuOpen || isMoreRoute ? 'text-amber-700 font-bold' : 'text-slate-600 hover:text-slate-900'
             }`}
             aria-label="More admin navigation options"
           >
-            <MoreHorizontal className={`w-5 h-5 ${menuOpen || isMoreRoute ? 'scale-110 stroke-[2.5]' : ''}`} />
+            <div
+              className={`px-3 py-1 rounded-full transition-all duration-300 ${
+                menuOpen || isMoreRoute
+                  ? 'bg-gradient-to-r from-amber-500 to-amber-600 text-white shadow-md shadow-amber-500/25'
+                  : 'hover:bg-amber-500/10'
+              }`}
+            >
+              <MoreHorizontal className="w-4 h-4 sm:w-5 sm:h-5" />
+            </div>
             <span className="text-[10px] leading-tight text-center">More</span>
-            {(menuOpen || isMoreRoute) && (
-              <span className="absolute bottom-1 w-6 h-1 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
-            )}
           </button>
         )}
       </div>
@@ -377,7 +513,7 @@ function AppShell() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-800 flex flex-col font-sans selection:bg-amber-400 selection:text-slate-950 overflow-x-hidden">
       <ScrollToTop />
-      <Navbar open={menuOpen} setOpen={setMenuOpen} />
+      <Navbar open={menuOpen} setOpen={setMenuOpen} isPublicHome={isPublicHome} />
       <main className={`flex-1 w-full ${isPrintPage ? 'pb-6' : isPublicHome ? 'pb-20 md:pb-0' : 'pb-6'}`}>
         <AppRoutes />
       </main>
