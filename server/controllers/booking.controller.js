@@ -4,7 +4,20 @@ const Inventory = require('../models/Inventory.model');
 const { signReceiptToken, verifyReceiptToken } = require('../middleware/auth');
 const { sendNewBookingAlert, sendBalancePaymentAlert } = require('../utils/telegramNotifier');
 const { toUtcDayNumber, calculateRentalDays } = require('../utils/rentalDuration');
-const { MAX_ITEM_QUANTITY, parseStrictItemQuantity } = require('../utils/bookingValidation');
+const {
+  MAX_ITEM_QUANTITY,
+  parseStrictItemQuantity,
+  validateCustomerName,
+  normalizeIndianPhone,
+  validateAddress,
+  validateGoogleMapsUrl,
+  validateNotes,
+  validateEventType,
+  validateEventDates,
+  validateWholeRupeeAmount,
+  validateUpiRef,
+  validateBookingItemsList,
+} = require('../utils/bookingValidation');
 
 // Helper: Escape regex special characters to prevent ReDoS
 function escapeRegex(text) {
@@ -140,26 +153,23 @@ exports.markAllBookingsSeen = async (req, res) => {
 exports.checkAvailability = async (req, res) => {
   try {
     const { eventDate, returnDate, items } = req.body;
-    if (!eventDate || !Array.isArray(items) || !items.length || items.length > 100) {
-      return res.status(400).json({ success: false, message: 'eventDate and valid items array are required' });
+    const dateCheck = validateEventDates(eventDate, returnDate, {
+      minToday: true,
+      requireReturnDate: false,
+    });
+    if (!dateCheck.valid) {
+      return res.status(400).json({ success: false, message: dateCheck.error });
     }
 
-    const parsedEventDate = new Date(eventDate);
-    if (isNaN(parsedEventDate.getTime())) {
-      return res.status(400).json({ success: false, message: 'Invalid event date' });
-    }
-
-    if (returnDate) {
-      const parsedReturn = new Date(returnDate);
-      if (isNaN(parsedReturn.getTime()) || parsedReturn < parsedEventDate) {
-        return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
-      }
+    const itemsCheck = validateBookingItemsList(items);
+    if (!itemsCheck.valid) {
+      return res.status(400).json({ success: false, message: itemsCheck.error });
     }
 
     const bookedMap = await getAvailabilityForRange(eventDate, returnDate);
 
     // Batch query items (eliminates N+1)
-    const itemIds = items.map((i) => i.itemId).filter((id) => isValidObjectId(id));
+    const itemIds = itemsCheck.items.map((i) => i.itemId);
     const invItems = await Inventory.find({ _id: { $in: itemIds }, isActive: true });
     const itemMap = {};
     invItems.forEach((i) => (itemMap[i._id.toString()] = i));
@@ -167,7 +177,7 @@ exports.checkAvailability = async (req, res) => {
     const results = [];
     const shortages = [];
 
-    for (const reqItem of items) {
+    for (const reqItem of itemsCheck.items) {
       const invItem = itemMap[reqItem.itemId];
       if (!invItem) {
         results.push({ itemId: reqItem.itemId, error: 'Item not found or inactive' });
@@ -175,7 +185,7 @@ exports.checkAvailability = async (req, res) => {
       }
       const alreadyBooked = bookedMap[reqItem.itemId] || 0;
       const available = Math.max(0, invItem.totalStock - alreadyBooked);
-      const needed = parseStrictItemQuantity(reqItem.quantity) || 0;
+      const needed = reqItem.quantity;
       const canFulfill = available >= needed;
       const shortageQty = canFulfill ? 0 : needed - available;
 
@@ -234,83 +244,54 @@ exports.createBooking = async (req, res) => {
       advancePaymentStatus,
     } = req.body;
 
-    if (
-      typeof customerName !== 'string' ||
-      typeof phone !== 'string' ||
-      typeof address !== 'string' ||
-      !customerName.trim() ||
-      !phone.trim() ||
-      !address.trim() ||
-      !eventDate ||
-      !returnDate ||
-      !Array.isArray(items) ||
-      items.length === 0
-    ) {
-      return res.status(400).json({
-        success: false,
-        message: 'Customer name, phone, address, event date, return date, and at least one item are required',
-      });
+    const nameCheck = validateCustomerName(customerName);
+    if (!nameCheck.valid) {
+      return res.status(400).json({ success: false, message: nameCheck.error });
     }
 
-    if (address.trim().length > 300) {
-      return res.status(400).json({ success: false, message: 'Address cannot exceed 300 characters' });
+    const phoneCheck = normalizeIndianPhone(phone);
+    if (!phoneCheck.valid) {
+      return res.status(400).json({ success: false, message: phoneCheck.error });
     }
 
-    let cleanGmapsLink = '';
-    if (gmapsLink !== undefined && gmapsLink !== null && String(gmapsLink).trim() !== '') {
-      const rawLink = String(gmapsLink).trim();
-      if (rawLink.length > 500 || !/^https?:\/\/.{4,}/i.test(rawLink)) {
-        return res.status(400).json({
-          success: false,
-          message: 'Google Maps link must be a valid http(s):// URL (max 500 chars)',
-        });
-      }
-      cleanGmapsLink = rawLink;
+    const addressCheck = validateAddress(address);
+    if (!addressCheck.valid) {
+      return res.status(400).json({ success: false, message: addressCheck.error });
     }
 
-    if (customerName.trim().length > 100) {
-      return res.status(400).json({ success: false, message: 'Customer name cannot exceed 100 characters' });
+    const gmapsCheck = validateGoogleMapsUrl(gmapsLink);
+    if (!gmapsCheck.valid) {
+      return res.status(400).json({ success: false, message: gmapsCheck.error });
     }
 
-    const cleanPhone = phone.replace(/[^0-9]/g, '');
-    if (cleanPhone.length < 10 || cleanPhone.length > 15) {
-      return res.status(400).json({ success: false, message: 'Please provide a valid 10-15 digit phone number' });
+    const notesCheck = validateNotes(notes);
+    if (!notesCheck.valid) {
+      return res.status(400).json({ success: false, message: notesCheck.error });
     }
 
-    if (items.length > 100) {
-      return res.status(400).json({ success: false, message: 'Too many line items in a single booking' });
+    const eventTypeCheck =
+      eventType === undefined || eventType === null || eventType === ''
+        ? { valid: true, clean: 'Other' }
+        : validateEventType(eventType);
+    if (!eventTypeCheck.valid) {
+      return res.status(400).json({ success: false, message: eventTypeCheck.error });
     }
 
-    const parsedEventDate = new Date(eventDate);
-    if (isNaN(parsedEventDate.getTime())) {
-      return res.status(400).json({ success: false, message: 'Invalid event date' });
+    const dateCheck = validateEventDates(eventDate, returnDate, {
+      minToday: true,
+      requireReturnDate: true,
+    });
+    if (!dateCheck.valid) {
+      return res.status(400).json({ success: false, message: dateCheck.error });
+    }
+    const { eventDate: parsedEventDate, returnDate: parsedReturnDate, rentalDays } = dateCheck;
+
+    const itemsCheck = validateBookingItemsList(items);
+    if (!itemsCheck.valid) {
+      return res.status(400).json({ success: false, message: itemsCheck.error });
     }
 
-    // For public self-bookings, disallow dates more than 1 day in the past (allows timezone tolerance)
-    if (!isAdmin) {
-      const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000);
-      if (parsedEventDate < yesterday) {
-        return res.status(400).json({ success: false, message: 'Event date cannot be in the past' });
-      }
-    }
-
-    const parsedReturnDate = new Date(returnDate);
-    if (isNaN(parsedReturnDate.getTime())) {
-      return res.status(400).json({ success: false, message: 'Invalid return date' });
-    }
-    const eventDayNum = toUtcDayNumber(parsedEventDate);
-    const returnDayNum = toUtcDayNumber(parsedReturnDate);
-    if (eventDayNum === null || returnDayNum === null || returnDayNum < eventDayNum) {
-      return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
-    }
-    const rentalDays = calculateRentalDays(parsedEventDate, parsedReturnDate);
-
-    // Validate all itemIds are valid ObjectIds and active inventory items
-    const itemIds = items.map((i) => i.itemId);
-    if (itemIds.some((id) => !isValidObjectId(id))) {
-      return res.status(400).json({ success: false, message: 'Invalid vessel item ID provided' });
-    }
-
+    const itemIds = itemsCheck.items.map((i) => i.itemId);
     const invItems = await Inventory.find({ _id: { $in: itemIds }, isActive: true });
     const invMap = {};
     invItems.forEach((i) => (invMap[i._id.toString()] = i));
@@ -318,34 +299,19 @@ exports.createBooking = async (req, res) => {
     // Server-side recalculate daily item totals and enforce per-item quantity limits (1..MAX_ITEM_QUANTITY)
     let serverDailyTotal = 0;
     const enrichedItems = [];
-    const totalQtyByItem = {};
-    for (const item of items) {
+    for (const item of itemsCheck.items) {
       const inv = invMap[item.itemId];
       if (!inv) {
         return res.status(400).json({ success: false, message: 'One or more selected vessels are unavailable' });
       }
       const unitPrice = Number(inv.pricePerUnit || 0);
-      const quantity = parseStrictItemQuantity(item.quantity);
-      if (!quantity) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid quantity for "${inv.name}". Must be a whole number between 1 and ${MAX_ITEM_QUANTITY}`,
-        });
-      }
-      totalQtyByItem[item.itemId] = (totalQtyByItem[item.itemId] || 0) + quantity;
-      if (totalQtyByItem[item.itemId] > MAX_ITEM_QUANTITY) {
-        return res.status(400).json({
-          success: false,
-          message: `Combined quantity for "${inv.name}" cannot exceed ${MAX_ITEM_QUANTITY} units`,
-        });
-      }
-      const lineTotal = unitPrice * quantity;
+      const lineTotal = unitPrice * item.quantity;
       serverDailyTotal += lineTotal;
 
       enrichedItems.push({
         itemId: item.itemId,
         itemName: inv.name,
-        quantity,
+        quantity: item.quantity,
         pricePerUnit: unitPrice,
         totalPrice: lineTotal,
         returnedQuantity: 0,
@@ -362,57 +328,93 @@ exports.createBooking = async (req, res) => {
     let finalUpiRef = '';
 
     if (isAdmin) {
-      const rawAdvance = Math.max(0, Number(advanceAmount || 0));
-      const rawSubmitted = Math.max(0, Number(submittedAdvanceAmount || advanceAmount || 0));
-      finalAdvance = Number.isFinite(rawAdvance) ? rawAdvance : 0;
-      finalSubmittedAdvance = Number.isFinite(rawSubmitted) ? rawSubmitted : finalAdvance;
-      finalStatus =
-        advancePaymentStatus && ['None', 'Pending Verification', 'Verified', 'Rejected'].includes(advancePaymentStatus)
-          ? advancePaymentStatus
-          : finalAdvance > 0
-          ? 'Verified'
-          : 'None';
-      finalMode = ['Cash', 'UPI', 'None'].includes(paymentMode)
-        ? paymentMode
-        : finalAdvance > 0
-        ? 'Cash'
-        : 'None';
-      finalReceived = Math.max(0, Number(receivedAmount || 0)) || 0;
-      finalUpiRef = typeof upiTransactionRef === 'string' ? upiTransactionRef.trim().slice(0, 50) : '';
+      if (paymentMode !== undefined && !['Cash', 'UPI', 'None'].includes(paymentMode)) {
+        return res.status(400).json({ success: false, message: 'Payment mode must be Cash, UPI, or None' });
+      }
+
+      const advCheck = validateWholeRupeeAmount(advanceAmount, {
+        min: 0,
+        max: serverTotalAmount,
+        required: false,
+        label: 'Advance amount',
+      });
+      if (!advCheck.valid) {
+        return res.status(400).json({ success: false, message: advCheck.error });
+      }
+
+      const recCheck = validateWholeRupeeAmount(receivedAmount, {
+        min: 0,
+        max: serverTotalAmount,
+        required: false,
+        label: 'Received amount',
+      });
+      if (!recCheck.valid) {
+        return res.status(400).json({ success: false, message: recCheck.error });
+      }
+
+      finalAdvance = advCheck.value;
+      finalSubmittedAdvance = finalAdvance;
+      finalReceived = recCheck.value;
+
+      if (finalAdvance === 0) {
+        finalMode = paymentMode === 'Cash' ? 'Cash' : 'None';
+        finalStatus = 'None';
+        finalUpiRef = '';
+      } else {
+        finalMode = paymentMode === 'UPI' ? 'UPI' : 'Cash';
+        finalStatus =
+          advancePaymentStatus && ['None', 'Pending Verification', 'Verified', 'Rejected'].includes(advancePaymentStatus)
+            ? advancePaymentStatus
+            : 'Verified';
+        if (finalMode === 'UPI') {
+          const utrCheck = validateUpiRef(upiTransactionRef, { required: false });
+          if (!utrCheck.valid) {
+            return res.status(400).json({ success: false, message: utrCheck.error });
+          }
+          finalUpiRef = utrCheck.clean;
+        }
+      }
     } else {
       // Unauthenticated public booking: NEVER trust receivedAmount, advanceAmount, or Verified status
       finalReceived = 0;
       finalAdvance = 0;
 
-      const rawSubmitted = Math.max(0, Number(submittedAdvanceAmount || 0));
-      const cleanUpiRef = typeof upiTransactionRef === 'string' ? upiTransactionRef.trim() : '';
-      const isUPI = paymentMode === 'UPI' && rawSubmitted > 0;
+      if (!['UPI', 'Cash'].includes(paymentMode)) {
+        return res.status(400).json({ success: false, message: 'Please select UPI or Cash at Store payment mode' });
+      }
 
-      if (isUPI) {
-        if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUpiRef)) {
+      if (paymentMode === 'UPI') {
+        if (serverTotalAmount <= 0) {
           return res.status(400).json({
             success: false,
-            message: 'Please provide a valid alphanumeric UPI UTR / Transaction Reference (6-40 characters)',
+            message: 'Online UPI advance is unavailable when total tariff is ₹0. Please choose Cash at Store.',
           });
         }
-        if (!Number.isFinite(rawSubmitted) || rawSubmitted > 10000000) {
-          return res.status(400).json({ success: false, message: 'Invalid advance amount' });
+        const advCheck = validateWholeRupeeAmount(submittedAdvanceAmount, {
+          min: 1,
+          max: serverTotalAmount,
+          required: true,
+          label: 'Advance amount',
+        });
+        if (!advCheck.valid) {
+          return res.status(400).json({ success: false, message: advCheck.error });
         }
-        finalSubmittedAdvance = rawSubmitted;
+
+        const utrCheck = validateUpiRef(upiTransactionRef, { required: true });
+        if (!utrCheck.valid) {
+          return res.status(400).json({ success: false, message: utrCheck.error });
+        }
+
+        finalSubmittedAdvance = advCheck.value;
         finalStatus = 'Pending Verification';
         finalMode = 'UPI';
-        finalUpiRef = cleanUpiRef;
+        finalUpiRef = utrCheck.clean;
       } else {
         finalSubmittedAdvance = 0;
         finalStatus = 'None';
-        finalMode = paymentMode === 'Cash' ? 'Cash' : 'None';
+        finalMode = 'Cash';
         finalUpiRef = '';
       }
-    }
-
-    const advanceToCheck = isAdmin ? finalAdvance : finalSubmittedAdvance;
-    if (advanceToCheck > serverTotalAmount && serverTotalAmount > 0) {
-      return res.status(400).json({ success: false, message: 'Advance amount cannot be greater than total amount' });
     }
 
     // Calculate shortages for vendor reference across the date range
@@ -432,19 +434,15 @@ exports.createBooking = async (req, res) => {
       }
     }
 
-    const safeEventType =
-      typeof eventType === 'string' && eventType.trim() ? eventType.trim().slice(0, 50) : 'General';
-    const safeNotes = typeof notes === 'string' ? notes.trim().slice(0, 500) : '';
-
     const booking = new Booking({
-      customerName: customerName.trim(),
-      phone: isAdmin ? phone.trim().slice(0, 20) : cleanPhone,
-      address: address.trim().slice(0, 300),
-      gmapsLink: cleanGmapsLink,
+      customerName: nameCheck.clean,
+      phone: phoneCheck.clean,
+      address: addressCheck.clean,
+      gmapsLink: gmapsCheck.clean,
       eventDate: parsedEventDate,
       returnDate: parsedReturnDate,
       rentalDays,
-      eventType: safeEventType,
+      eventType: eventTypeCheck.clean,
       items: enrichedItems,
       advanceAmount: finalAdvance,
       submittedAdvanceAmount: finalSubmittedAdvance,
@@ -453,7 +451,7 @@ exports.createBooking = async (req, res) => {
       paymentMode: finalMode,
       totalAmount: serverTotalAmount,
       receivedAmount: finalReceived,
-      notes: safeNotes,
+      notes: notesCheck.clean,
       shortageItems,
       isAdminSeen: Boolean(isAdmin),
     });
@@ -486,88 +484,130 @@ exports.updateBooking = async (req, res) => {
     const existingBooking = await Booking.findById(req.params.id);
     if (!existingBooking) return res.status(404).json({ success: false, message: 'Booking not found' });
 
-    // Validate return date if updated
-    const eventDate = req.body.eventDate || existingBooking.eventDate;
+    // Explicit allowlist to prevent mass assignment
+    const updates = {};
+
+    if (req.body.customerName !== undefined) {
+      const nameCheck = validateCustomerName(req.body.customerName);
+      if (!nameCheck.valid) return res.status(400).json({ success: false, message: nameCheck.error });
+      updates.customerName = nameCheck.clean;
+    }
+
+    if (req.body.phone !== undefined) {
+      const phoneCheck = normalizeIndianPhone(req.body.phone);
+      if (!phoneCheck.valid) return res.status(400).json({ success: false, message: phoneCheck.error });
+      updates.phone = phoneCheck.clean;
+    }
+
+    if (req.body.address !== undefined) {
+      const addressCheck = validateAddress(req.body.address);
+      if (!addressCheck.valid) return res.status(400).json({ success: false, message: addressCheck.error });
+      updates.address = addressCheck.clean;
+    }
+
+    if (req.body.gmapsLink !== undefined) {
+      const gmapsCheck = validateGoogleMapsUrl(req.body.gmapsLink);
+      if (!gmapsCheck.valid) return res.status(400).json({ success: false, message: gmapsCheck.error });
+      updates.gmapsLink = gmapsCheck.clean;
+    }
+
+    if (req.body.notes !== undefined) {
+      const notesCheck = validateNotes(req.body.notes);
+      if (!notesCheck.valid) return res.status(400).json({ success: false, message: notesCheck.error });
+      updates.notes = notesCheck.clean;
+    }
+
+    if (req.body.eventType !== undefined) {
+      const eventTypeCheck = validateEventType(req.body.eventType, { allowLegacy: true });
+      if (!eventTypeCheck.valid) return res.status(400).json({ success: false, message: eventTypeCheck.error });
+      updates.eventType = eventTypeCheck.clean;
+    }
+
+    // Validate dates if either date is updated
+    const eventDate = req.body.eventDate !== undefined ? req.body.eventDate : existingBooking.eventDate;
     const returnDate = req.body.returnDate !== undefined ? req.body.returnDate : existingBooking.returnDate;
     if (req.body.returnDate !== undefined && !req.body.returnDate) {
       return res.status(400).json({ success: false, message: 'Return date cannot be empty' });
     }
-    if (returnDate) {
-      const evDay = toUtcDayNumber(eventDate);
-      const retDay = toUtcDayNumber(returnDate);
-      if (evDay === null || retDay === null || retDay < evDay) {
-        return res.status(400).json({ success: false, message: 'Return date cannot be earlier than event date' });
+    if (req.body.eventDate !== undefined || req.body.returnDate !== undefined) {
+      const dateCheck = validateEventDates(eventDate, returnDate, {
+        minToday: false,
+        requireReturnDate: Boolean(req.body.returnDate !== undefined || existingBooking.returnDate),
+      });
+      if (!dateCheck.valid) {
+        return res.status(400).json({ success: false, message: dateCheck.error });
       }
+      if (req.body.eventDate !== undefined) updates.eventDate = dateCheck.eventDate;
+      if (req.body.returnDate !== undefined) updates.returnDate = dateCheck.returnDate;
     }
 
-    // Explicit allowlist to prevent mass assignment
-    const updates = {};
-    const allowedFields = [
-      'customerName',
-      'phone',
-      'address',
-      'gmapsLink',
-      'eventDate',
-      'returnDate',
-      'eventType',
-      'advanceAmount',
-      'receivedAmount',
-      'status',
-      'notes',
-      'advancePaymentStatus',
-      'submittedAdvanceAmount',
-      'upiTransactionRef',
-      'paymentMode',
-    ];
-    for (const field of allowedFields) {
-      if (req.body[field] !== undefined) {
-        updates[field] = req.body[field];
-      }
+    if (req.body.status !== undefined) updates.status = req.body.status;
+    if (req.body.advancePaymentStatus !== undefined) updates.advancePaymentStatus = req.body.advancePaymentStatus;
+    if (req.body.paymentMode !== undefined) updates.paymentMode = req.body.paymentMode;
+    if (req.body.upiTransactionRef !== undefined) {
+      const utrCheck = validateUpiRef(req.body.upiTransactionRef, { required: false });
+      if (!utrCheck.valid) return res.status(400).json({ success: false, message: utrCheck.error });
+      updates.upiTransactionRef = utrCheck.clean;
+    }
+
+    if (req.body.advanceAmount !== undefined) {
+      const advCheck = validateWholeRupeeAmount(req.body.advanceAmount, {
+        min: 0,
+        required: true,
+        label: 'Advance amount',
+      });
+      if (!advCheck.valid) return res.status(400).json({ success: false, message: advCheck.error });
+      updates.advanceAmount = advCheck.value;
+    }
+
+    if (req.body.submittedAdvanceAmount !== undefined) {
+      const subAdvCheck = validateWholeRupeeAmount(req.body.submittedAdvanceAmount, {
+        min: 0,
+        required: true,
+        label: 'Submitted advance amount',
+      });
+      if (!subAdvCheck.valid) return res.status(400).json({ success: false, message: subAdvCheck.error });
+      updates.submittedAdvanceAmount = subAdvCheck.value;
+    }
+
+    if (req.body.receivedAmount !== undefined) {
+      const recCheck = validateWholeRupeeAmount(req.body.receivedAmount, {
+        min: 0,
+        required: true,
+        label: 'Received amount',
+      });
+      if (!recCheck.valid) return res.status(400).json({ success: false, message: recCheck.error });
+      updates.receivedAmount = recCheck.value;
     }
 
     // If items are modified, re-enrich and recalculate total
-    if (req.body.items && Array.isArray(req.body.items)) {
-      if (req.body.items.length === 0 || req.body.items.length > 100) {
-        return res.status(400).json({ success: false, message: 'Invalid items list' });
+    if (req.body.items !== undefined) {
+      const itemsCheck = validateBookingItemsList(req.body.items);
+      if (!itemsCheck.valid) {
+        return res.status(400).json({ success: false, message: itemsCheck.error });
       }
-      const itemIds = req.body.items.map((i) => i.itemId).filter((id) => isValidObjectId(id));
+      const itemIds = itemsCheck.items.map((i) => i.itemId);
       const invItems = await Inventory.find({ _id: { $in: itemIds } });
       const invMap = {};
       invItems.forEach((i) => (invMap[i._id.toString()] = i));
 
       let serverDailyTotal = 0;
-      const totalQtyByItem = {};
       const updatedItems = [];
-      for (const item of req.body.items) {
+      for (const item of itemsCheck.items) {
         const inv = invMap[item.itemId];
         if (!inv) {
           return res.status(400).json({ success: false, message: 'One or more selected vessels were not found' });
         }
         const unitPrice = Number(inv.pricePerUnit || 0);
-        const qty = parseStrictItemQuantity(item.quantity);
-        if (!qty) {
-          return res.status(400).json({
-            success: false,
-            message: `Invalid quantity for "${inv.name}". Must be a whole number between 1 and ${MAX_ITEM_QUANTITY}`,
-          });
-        }
-        const idStr = String(item.itemId);
-        totalQtyByItem[idStr] = (totalQtyByItem[idStr] || 0) + qty;
-        if (totalQtyByItem[idStr] > MAX_ITEM_QUANTITY) {
-          return res.status(400).json({
-            success: false,
-            message: `Combined quantity for "${inv.name}" cannot exceed ${MAX_ITEM_QUANTITY} units`,
-          });
-        }
-        const lineTotal = unitPrice * qty;
+        const lineTotal = unitPrice * item.quantity;
         serverDailyTotal += lineTotal;
         updatedItems.push({
           itemId: item.itemId,
           itemName: inv.name,
-          quantity: qty,
+          quantity: item.quantity,
           pricePerUnit: unitPrice,
           totalPrice: lineTotal,
-          returnedQuantity: Math.min(qty, Math.max(0, Number(item.returnedQuantity || 0))),
+          returnedQuantity: Math.min(item.quantity, Math.max(0, Number(item.returnedQuantity || 0))),
         });
       }
       updates.items = updatedItems;
@@ -662,20 +702,19 @@ exports.updateReturn = async (req, res) => {
   }
 };
 
-// GET track bookings by phone (Public — requires full 10+ digit number, no partial substring enumeration)
+// GET track bookings by phone (Public — requires valid Indian 10-digit mobile number)
 exports.trackBookingsByPhone = async (req, res) => {
   try {
-    const rawPhone = req.params.phone || '';
-    const cleanPhone = rawPhone.replace(/[^0-9]/g, '');
-    if (!cleanPhone || cleanPhone.length < 10 || cleanPhone.length > 15) {
+    const phoneCheck = normalizeIndianPhone(req.params.phone || '');
+    if (!phoneCheck.valid) {
       return res.status(400).json({
         success: false,
-        message: 'Please provide a valid 10-digit mobile number',
+        message: phoneCheck.error,
       });
     }
 
-    // Match exact 10-digit mobile number (tolerating optional +91/0 prefix and spaces/hyphens stored by admin)
-    const last10 = cleanPhone.length > 10 ? cleanPhone.slice(-10) : cleanPhone;
+    // Match exact 10-digit mobile number (tolerating optional +91/0 prefix and spaces/hyphens stored in legacy docs)
+    const last10 = phoneCheck.clean;
     const phonePattern = `^(?:\\+?91|0)?[\\s-]*${last10.split('').join('[\\s-]*')}$`;
 
     const bookings = await Booking.find({ phone: { $regex: phonePattern } })
@@ -776,10 +815,11 @@ exports.submitBalancePayment = async (req, res) => {
       return res.status(403).json({ success: false, message: 'Invalid booking verification token' });
     }
 
-    const cleanInputLast10 = String(phone || '').replace(/[^0-9]/g, '').slice(-10);
-    if (cleanInputLast10.length !== 10) {
-      return res.status(400).json({ success: false, message: 'Valid 10-digit mobile number is required' });
+    const phoneCheck = normalizeIndianPhone(phone);
+    if (!phoneCheck.valid) {
+      return res.status(400).json({ success: false, message: phoneCheck.error });
     }
+    const cleanInputLast10 = phoneCheck.clean;
 
     const booking = await Booking.findById(req.params.id);
     if (!booking) return res.status(404).json({ success: false, message: 'Booking not found' });
@@ -812,26 +852,31 @@ exports.submitBalancePayment = async (req, res) => {
     }
 
     if (mode === 'UPI') {
-      const numericAmount = Number(amount);
-      if (!Number.isFinite(numericAmount) || numericAmount < 1 || numericAmount > remainingBalance) {
+      const amountCheck = validateWholeRupeeAmount(amount, {
+        min: 1,
+        max: remainingBalance,
+        required: true,
+        label: 'Balance payment amount',
+      });
+      if (!amountCheck.valid) {
         return res.status(400).json({
           success: false,
-          message: `Balance payment amount must be between ₹1 and ₹${remainingBalance.toLocaleString('en-IN')}`,
+          message: amountCheck.error,
         });
       }
 
-      const cleanUpiRef = typeof upiTransactionRef === 'string' ? upiTransactionRef.trim() : '';
-      if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUpiRef)) {
+      const utrCheck = validateUpiRef(upiTransactionRef, { required: true });
+      if (!utrCheck.valid) {
         return res.status(400).json({
           success: false,
-          message: 'Please provide a valid alphanumeric UPI UTR / Transaction Reference (6-40 characters)',
+          message: utrCheck.error,
         });
       }
 
       booking.balancePaymentMode = 'UPI';
       booking.balancePaymentStatus = 'Pending Verification';
-      booking.submittedBalanceAmount = numericAmount;
-      booking.balanceUpiTransactionRef = cleanUpiRef;
+      booking.submittedBalanceAmount = amountCheck.value;
+      booking.balanceUpiTransactionRef = utrCheck.clean;
       booking.isAdminSeen = false;
     } else if (mode === 'Cash') {
       booking.balancePaymentMode = 'Cash';

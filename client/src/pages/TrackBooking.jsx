@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'react-toastify';
@@ -6,17 +6,13 @@ import {
   Phone,
   Search,
   Calendar,
-  Package,
   Download,
   CheckCircle2,
   Clock,
   AlertCircle,
   Sparkles,
   ArrowRight,
-  ShieldCheck,
-  ChevronRight,
   RefreshCw,
-  Soup,
   IndianRupee,
   Layers,
   MapPin,
@@ -24,37 +20,43 @@ import {
   ArrowLeft,
   QrCode,
   Copy,
-  Store
+  Store,
 } from 'lucide-react';
 import { trackBookings, downloadPDF, getShopInfo, submitBalancePayment } from '../services/api';
 import LocalQrCode from '../components/LocalQrCode';
+import { FieldError, fieldInputBorder, focusFirstInvalidField } from '../components/FieldError';
 import { calculateRentalDays } from '../utils/rentalDuration';
+import {
+  normalizeIndianPhone,
+  validateUpiRef,
+  validateWholeRupeeAmount,
+} from '../utils/bookingValidation';
 
 const STATUS_CONFIG = {
   Booked: {
     label: 'Booked / முன்பதிவு உறுதியானது',
     bg: 'bg-amber-50 text-amber-800 border-amber-200',
     dot: 'bg-amber-500',
-    desc: 'Your reservation is confirmed. Vessels are allocated for your event date.'
+    desc: 'Your reservation is confirmed. Vessels are allocated for your event date.',
   },
   Issued: {
     label: 'Issued / பாத்திரங்கள் வழங்கப்பட்டது',
     bg: 'bg-blue-50 text-blue-800 border-blue-200',
     dot: 'bg-blue-500',
-    desc: 'Vessels have been dispatched / picked up for the event.'
+    desc: 'Vessels have been dispatched / picked up for the event.',
   },
   'Partially Returned': {
     label: 'Partially Returned / பகுதி ஒப்படைப்பு',
     bg: 'bg-purple-50 text-purple-800 border-purple-200',
     dot: 'bg-purple-500',
-    desc: 'Some items have been returned. Awaiting remaining utensils.'
+    desc: 'Some items have been returned. Awaiting remaining utensils.',
   },
   Returned: {
     label: 'Returned & Settled / நிறைவடைந்தது',
     bg: 'bg-emerald-50 text-emerald-800 border-emerald-200',
     dot: 'bg-emerald-500',
-    desc: 'All vessels returned and final settlement completed.'
-  }
+    desc: 'All vessels returned and final settlement completed.',
+  },
 };
 
 function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
@@ -64,47 +66,113 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
   const balance = Math.max(0, total - advance - received);
 
   const [mode, setMode] = useState('UPI');
-  const [payAmount, setPayAmount] = useState(String(balance));
+  const [payAmount, setPayAmount] = useState(String(Math.round(balance)));
   const [utr, setUtr] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({ payAmount: '', utr: '' });
+  const [touched, setTouched] = useState({ payAmount: false, utr: false });
+  const fieldRefs = useRef({});
 
   useEffect(() => {
-    setPayAmount(String(balance));
+    setPayAmount(String(Math.round(balance)));
+    setErrors({ payAmount: '', utr: '' });
+    setTouched({ payAmount: false, utr: false });
   }, [balance, booking._id]);
 
   if (!['Partially Returned', 'Returned'].includes(booking.status) || balance <= 0) {
     return null;
   }
 
-  const numericPay = Math.min(balance, Math.max(0, Number(payAmount) || 0));
+  const amountCheck = validateWholeRupeeAmount(payAmount, {
+    min: 1,
+    max: balance,
+    required: true,
+    label: 'Amount Paid',
+  });
+  // Only bound amount inside the QR/UPI intent URL preview; never clamp validation itself
+  const safeUpiAmount = amountCheck.valid ? amountCheck.value : balance;
   const upiId = shop.upiId || '9443401815@upi';
   const payeeName = shop.upiPayeeName || shop.name || 'Amman Vessels';
   const balanceUpiUrl = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
     payeeName
-  )}&am=${numericPay}&cu=INR&tn=${encodeURIComponent(`${booking.bookingNumber || 'Booking'} Balance`)}`;
+  )}&am=${safeUpiAmount}&cu=INR&tn=${encodeURIComponent(`${booking.bookingNumber || 'Booking'} Balance`)}`;
+
+  const handleModeSwitch = (nextMode) => {
+    setMode(nextMode);
+    if (nextMode === 'Cash') {
+      setErrors({ payAmount: '', utr: '' });
+      setTouched({ payAmount: false, utr: false });
+    }
+  };
+
+  const handlePayAmountChange = (val) => {
+    setPayAmount(val);
+    if (touched.payAmount || errors.payAmount) {
+      const check = validateWholeRupeeAmount(val, {
+        min: 1,
+        max: balance,
+        required: true,
+        label: 'Amount Paid',
+      });
+      setErrors((prev) => ({ ...prev, payAmount: check.error }));
+    }
+  };
+
+  const handlePayAmountBlur = () => {
+    setTouched((prev) => ({ ...prev, payAmount: true }));
+    setErrors((prev) => ({ ...prev, payAmount: amountCheck.error }));
+  };
+
+  const handleUtrChange = (val) => {
+    setUtr(val);
+    if (touched.utr || errors.utr) {
+      const check = validateUpiRef(val, { required: true });
+      setErrors((prev) => ({ ...prev, utr: check.error }));
+    }
+  };
+
+  const handleUtrBlur = () => {
+    setTouched((prev) => ({ ...prev, utr: true }));
+    setErrors((prev) => ({ ...prev, utr: validateUpiRef(utr, { required: true }).error }));
+  };
 
   const handleUpiSubmit = async (e) => {
     e.preventDefault();
-    if (!Number.isFinite(numericPay) || numericPay < 1 || numericPay > balance) {
-      toast.warning(`Enter a valid amount between ₹1 and ₹${balance.toLocaleString('en-IN')}`);
+    const payCheck = validateWholeRupeeAmount(payAmount, {
+      min: 1,
+      max: balance,
+      required: true,
+      label: 'Amount Paid',
+    });
+    const utrCheck = validateUpiRef(utr, { required: true });
+
+    const nextErrors = {
+      payAmount: payCheck.error,
+      utr: utrCheck.error,
+    };
+    setErrors(nextErrors);
+    setTouched({ payAmount: true, utr: true });
+
+    const firstKey = focusFirstInvalidField(fieldRefs, ['payAmount', 'utr'], nextErrors);
+    if (firstKey) {
+      toast.warning(nextErrors[firstKey]);
       return;
     }
-    const cleanUtr = utr.trim();
-    if (!/^[A-Za-z0-9]{6,40}$/.test(cleanUtr)) {
-      toast.warning('UPI UTR / Transaction Reference must be 6-40 alphanumeric characters');
-      return;
-    }
+
+    const phoneRes = normalizeIndianPhone(searchPhone || booking.phone);
     setSubmitting(true);
     try {
       await submitBalancePayment(booking._id, {
-        phone: searchPhone || booking.phone,
+        phone: phoneRes.valid ? phoneRes.clean : searchPhone || booking.phone,
         receiptToken: booking.receiptToken,
         mode: 'UPI',
-        amount: numericPay,
-        upiTransactionRef: cleanUtr,
+        amount: payCheck.value,
+        upiTransactionRef: utrCheck.clean,
       });
       toast.success('UPI balance payment submitted for store verification!');
       setUtr('');
+      setErrors({ payAmount: '', utr: '' });
+      setTouched({ payAmount: false, utr: false });
       onSuccess();
     } catch (err) {
       toast.error(err.response?.data?.message || 'Failed to submit UPI balance payment');
@@ -114,10 +182,11 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
   };
 
   const handlePayInStore = async () => {
+    const phoneRes = normalizeIndianPhone(searchPhone || booking.phone);
     setSubmitting(true);
     try {
       await submitBalancePayment(booking._id, {
-        phone: searchPhone || booking.phone,
+        phone: phoneRes.valid ? phoneRes.clean : searchPhone || booking.phone,
         receiptToken: booking.receiptToken,
         mode: 'Cash',
       });
@@ -182,7 +251,7 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
         <button
           type="button"
-          onClick={() => setMode('UPI')}
+          onClick={() => handleModeSwitch('UPI')}
           className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-start gap-2.5 ${
             mode === 'UPI'
               ? 'border-amber-500 bg-amber-50/60 shadow-sm'
@@ -198,7 +267,7 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
 
         <button
           type="button"
-          onClick={() => setMode('Cash')}
+          onClick={() => handleModeSwitch('Cash')}
           className={`p-3.5 rounded-2xl border-2 text-left transition-all flex items-start gap-2.5 ${
             mode === 'Cash'
               ? 'border-amber-500 bg-amber-50/60 shadow-sm'
@@ -214,7 +283,7 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
       </div>
 
       {mode === 'UPI' ? (
-        <form onSubmit={handleUpiSubmit} className="space-y-4 pt-1">
+        <form onSubmit={handleUpiSubmit} noValidate className="space-y-4 pt-1">
           <div className="flex flex-col md:flex-row items-center gap-4 p-4 rounded-2xl bg-white border border-amber-200/80">
             <div className="bg-white p-2.5 rounded-xl border border-slate-200 shadow-sm text-center shrink-0">
               {shop.upiQrImage ? (
@@ -261,7 +330,7 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
                 className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 font-bold text-xs shadow-sm transition-all active:scale-95"
               >
                 <ExternalLink className="w-3.5 h-3.5" />
-                <span>Open in UPI App (₹{numericPay.toLocaleString('en-IN')})</span>
+                <span>Open in UPI App (₹{safeUpiAmount.toLocaleString('en-IN')})</span>
               </a>
             </div>
           </div>
@@ -274,17 +343,26 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
               <div className="relative">
                 <span className="absolute left-3 top-2.5 text-slate-400 font-bold text-xs">₹</span>
                 <input
-                  type="number"
-                  min="1"
-                  max={balance}
-                  required
+                  ref={(el) => {
+                    fieldRefs.current.payAmount = el;
+                  }}
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
                   value={payAmount}
-                  onChange={(e) => setPayAmount(e.target.value)}
-                  className="w-full border border-slate-300 bg-white rounded-xl pl-7 pr-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                  onChange={(e) => handlePayAmountChange(e.target.value)}
+                  onBlur={handlePayAmountBlur}
+                  aria-invalid={Boolean(errors.payAmount)}
+                  placeholder={`1 - ${balance}`}
+                  className={`w-full border bg-white rounded-xl pl-7 pr-3 py-2 text-sm font-bold text-slate-900 focus:outline-none focus:ring-2 ${fieldInputBorder(
+                    errors.payAmount,
+                    'border-slate-300 focus:ring-amber-500'
+                  )}`}
                 />
               </div>
+              <FieldError message={errors.payAmount} />
               <span className="text-[10px] text-slate-500 mt-1 block">
-                Max payable balance: ₹{balance.toLocaleString('en-IN')}
+                Allowed whole rupees: ₹1 – ₹{balance.toLocaleString('en-IN')}
               </span>
             </div>
 
@@ -293,15 +371,24 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
                 UPI UTR / Reference No. <span className="text-rose-500">*</span>
               </label>
               <input
+                ref={(el) => {
+                  fieldRefs.current.utr = el;
+                }}
                 type="text"
-                required
+                maxLength={40}
                 value={utr}
-                onChange={(e) => setUtr(e.target.value)}
+                onChange={(e) => handleUtrChange(e.target.value)}
+                onBlur={handleUtrBlur}
+                aria-invalid={Boolean(errors.utr)}
                 placeholder="e.g. 412389123456"
-                className="w-full border border-slate-300 bg-white rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-amber-500"
+                className={`w-full border bg-white rounded-xl px-3 py-2 text-sm font-mono font-bold text-slate-900 focus:outline-none focus:ring-2 ${fieldInputBorder(
+                  errors.utr,
+                  'border-slate-300 focus:ring-amber-500'
+                )}`}
               />
+              <FieldError message={errors.utr} />
               <span className="text-[10px] text-slate-500 mt-1 block">
-                6-40 character UTR / Transaction ID from your UPI receipt
+                6-40 alphanumeric chars (e.g. 12-digit UTR) from your UPI receipt
               </span>
             </div>
           </div>
@@ -342,9 +429,13 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
 }
 
 export default function TrackBooking() {
-  const { t } = useTranslation();
+  useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const [phone, setPhone] = useState(searchParams.get('phone') || '');
+  const [phoneError, setPhoneError] = useState('');
+  const [phoneTouched, setPhoneTouched] = useState(false);
+  const phoneInputRef = useRef(null);
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
@@ -358,20 +449,37 @@ export default function TrackBooking() {
       .catch(() => {});
   }, []);
 
+  const handlePhoneChange = (val) => {
+    setPhone(val);
+    if (phoneTouched || phoneError) {
+      setPhoneError(normalizeIndianPhone(val).error);
+    }
+  };
+
+  const handlePhoneBlur = () => {
+    setPhoneTouched(true);
+    setPhoneError(normalizeIndianPhone(phone).error);
+  };
+
   const handleSearch = async (phoneToQuery) => {
-    const q = (phoneToQuery || phone).trim().replace(/[^0-9]/g, '');
-    if (!q || q.length < 10) {
-      toast.warning('Please enter a valid 10-digit mobile number');
+    const rawTarget = phoneToQuery !== undefined ? phoneToQuery : phone;
+    const phoneCheck = normalizeIndianPhone(rawTarget);
+    setPhoneTouched(true);
+    setPhoneError(phoneCheck.error);
+
+    if (!phoneCheck.valid) {
+      phoneInputRef.current?.focus();
+      toast.warning(phoneCheck.error);
       return;
     }
 
     setLoading(true);
     setHasSearched(true);
     try {
-      const res = await trackBookings(q);
+      const res = await trackBookings(phoneCheck.clean);
       const data = res.data?.data || [];
       setBookings(data);
-      setSearchParams({ phone: q });
+      setSearchParams({ phone: phoneCheck.clean });
       if (data.length === 0) {
         toast.info('No bookings found for this mobile number.');
       }
@@ -383,13 +491,17 @@ export default function TrackBooking() {
     }
   };
 
-  // Automatically search if phone is passed in URL query param
+  // Automatically validate & search if phone is passed in URL query param
   useEffect(() => {
     const paramPhone = searchParams.get('phone');
     if (paramPhone) {
       setPhone(paramPhone);
-      if (paramPhone.replace(/[^0-9]/g, '').length >= 10) {
-        handleSearch(paramPhone);
+      const check = normalizeIndianPhone(paramPhone);
+      if (check.valid) {
+        handleSearch(check.clean);
+      } else {
+        setPhoneTouched(true);
+        setPhoneError(check.error);
       }
     }
   }, []);
@@ -400,7 +512,7 @@ export default function TrackBooking() {
       return new Date(dateStr).toLocaleDateString('en-IN', {
         day: 'numeric',
         month: 'short',
-        year: 'numeric'
+        year: 'numeric',
       });
     } catch {
       return dateStr;
@@ -425,7 +537,7 @@ export default function TrackBooking() {
           <span>முன்பதிவு நிலை அறிதல் • Instant Tracking</span>
         </div>
         <h1 className="text-2xl sm:text-4xl font-black text-slate-900 tracking-tight">
-          Track Your Vessel Booking & Receipts
+          Track Your Vessel Booking &amp; Receipts
         </h1>
         <p className="text-xs sm:text-sm text-slate-600 max-w-xl mx-auto">
           Enter your registered mobile number to view live booking status, check advance verification, and download official PDF invoices.
@@ -439,35 +551,49 @@ export default function TrackBooking() {
             e.preventDefault();
             handleSearch();
           }}
-          className="flex flex-col sm:flex-row gap-3"
+          noValidate
+          className="space-y-2"
         >
-          <div className="relative flex-1">
-            <Phone className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
-            <input
-              type="tel"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="Enter 10-digit Mobile Number (e.g. 9876543210)"
-              className="w-full pl-12 pr-4 py-3.5 rounded-2xl border border-slate-300 text-slate-900 placeholder-slate-400 text-sm sm:text-base font-semibold focus:outline-none focus:ring-2 focus:ring-amber-500 focus:border-amber-500 shadow-inner transition-all"
-            />
-          </div>
+          <div className="flex flex-col sm:flex-row gap-3 items-start">
+            <div className="w-full flex-1">
+              <div className="relative">
+                <Phone className="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2" />
+                <input
+                  ref={phoneInputRef}
+                  type="tel"
+                  inputMode="tel"
+                  maxLength={15}
+                  value={phone}
+                  onChange={(e) => handlePhoneChange(e.target.value)}
+                  onBlur={handlePhoneBlur}
+                  aria-invalid={Boolean(phoneError)}
+                  placeholder="Enter 10-digit Mobile Number (e.g. 9876543210)"
+                  className={`w-full pl-12 pr-4 py-3.5 rounded-2xl border text-slate-900 placeholder-slate-400 text-sm sm:text-base font-semibold focus:outline-none focus:ring-2 shadow-inner transition-all ${fieldInputBorder(
+                    phoneError,
+                    'border-slate-300 focus:ring-amber-500 focus:border-amber-500'
+                  )}`}
+                />
+              </div>
+              <FieldError message={phoneError} />
+            </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 disabled:opacity-50 text-white font-black text-sm sm:text-base shadow-lg shadow-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-2"
-          >
-            {loading ? (
-              <RefreshCw className="w-5 h-5 animate-spin" />
-            ) : (
-              <Search className="w-5 h-5" />
-            )}
-            <span>{loading ? 'Searching...' : 'Track Status'}</span>
-          </button>
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-amber-700 hover:from-amber-600 hover:to-amber-800 disabled:opacity-50 text-white font-black text-sm sm:text-base shadow-lg shadow-amber-500/25 active:scale-95 transition-all flex items-center justify-center gap-2"
+            >
+              {loading ? (
+                <RefreshCw className="w-5 h-5 animate-spin" />
+              ) : (
+                <Search className="w-5 h-5" />
+              )}
+              <span>{loading ? 'Searching...' : 'Track Status'}</span>
+            </button>
+          </div>
         </form>
 
         <p className="text-[11px] text-slate-400 text-center sm:text-left">
-          💡 Tip: You can download your GST & non-GST PDF receipts anytime using this tracking page.
+          💡 Tip: Enter your 10-digit mobile number (starts with 6-9) to download GST &amp; non-GST PDF receipts anytime.
         </p>
       </div>
 
@@ -548,7 +674,6 @@ export default function TrackBooking() {
                         </p>
                       </div>
 
-                      {/* Status Badge */}
                       <div className="flex items-center gap-2 self-start sm:self-auto">
                         <div
                           className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-xs font-bold ${statusConf.bg}`}
@@ -651,7 +776,7 @@ export default function TrackBooking() {
                         <div className="flex items-center justify-between text-xs font-bold text-slate-700 uppercase tracking-wider">
                           <span className="flex items-center gap-1.5">
                             <Layers className="w-3.5 h-3.5 text-amber-600" />
-                            <span>Vessels & Appliances Reserved ({booking.items?.length || 0})</span>
+                            <span>Vessels &amp; Appliances Reserved ({booking.items?.length || 0})</span>
                           </span>
                         </div>
 
@@ -685,7 +810,6 @@ export default function TrackBooking() {
 
                       {/* Financial Card & Actions */}
                       <div className="pt-2 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                        {/* Financial summary pills */}
                         <div className="flex items-center gap-3 text-xs flex-wrap">
                           <div>
                             <span className="block text-[10px] uppercase font-bold text-slate-400">Total</span>
@@ -717,17 +841,16 @@ export default function TrackBooking() {
                           </div>
                         </div>
 
-                        {/* Download Invoice Button */}
-                          <a
-                            href={downloadPDF(booking._id, booking.receiptToken)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
-                          >
-                            <Download className="w-4 h-4" />
-                            <span>Download Receipt (PDF)</span>
-                          </a>
-                        </div>
+                        <a
+                          href={downloadPDF(booking._id, booking.receiptToken)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-amber-300 hover:text-white font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2"
+                        >
+                          <Download className="w-4 h-4" />
+                          <span>Download Receipt (PDF)</span>
+                        </a>
+                      </div>
 
                       <BalanceSettlementCard
                         booking={booking}

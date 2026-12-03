@@ -1,9 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate, Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import {
-  CalendarCheck,
   PlusCircle,
   Search,
   Calendar,
@@ -13,24 +12,63 @@ import {
   CheckCircle2,
   AlertTriangle,
   ArrowLeft,
-  FileText,
   IndianRupee,
   Layers,
-  Sparkles,
   RefreshCw,
   Tag,
   MapPin,
-  ExternalLink
+  ExternalLink,
+  QrCode,
+  Store,
 } from 'lucide-react';
 import { getInventory, checkAvailability, createBooking } from '../services/api';
+import { FieldError, fieldInputBorder, focusFirstInvalidField } from '../components/FieldError';
 import { calculateRentalDays } from '../utils/rentalDuration';
-import { MAX_ITEM_QUANTITY, getRemainingItemLimit, validateBookingItems } from '../utils/bookingValidation';
+import {
+  EVENT_TYPES,
+  MAX_ADDRESS_LENGTH,
+  MAX_ADVANCE_BOOKING_DAYS,
+  MAX_GMAPS_LENGTH,
+  MAX_ITEM_QUANTITY,
+  MAX_NAME_LENGTH,
+  MAX_NOTES_LENGTH,
+  MAX_RENTAL_DAYS,
+  addDaysToYmd,
+  formatLocalDateYmd,
+  getRemainingItemLimit,
+  normalizeIndianPhone,
+  validateAddress,
+  validateBookingItems,
+  validateCustomerName,
+  validateEventDates,
+  validateEventType,
+  validateGoogleMapsUrl,
+  validateNotes,
+  validateUpiRef,
+  validateWholeRupeeAmount,
+} from '../utils/bookingValidation';
 
-const EVENT_TYPES = ['Wedding', 'Temple Festival', 'Birthday', 'Corporate', 'Other'];
+const ORDERED_ERROR_KEYS = [
+  'customerName',
+  'phone',
+  'eventType',
+  'address',
+  'gmapsLink',
+  'eventDate',
+  'returnDate',
+  'notes',
+  'items',
+  'advanceAmount',
+  'upiTransactionRef',
+];
 
 export default function NewBooking() {
   const { t } = useTranslation();
   const navigate = useNavigate();
+
+  const todayStr = formatLocalDateYmd();
+  const maxEventDateStr = addDaysToYmd(todayStr, MAX_ADVANCE_BOOKING_DAYS);
+
   const [inventory, setInventory] = useState([]);
   const [form, setForm] = useState({
     customerName: '',
@@ -43,10 +81,21 @@ export default function NewBooking() {
     advanceAmount: '',
     notes: '',
   });
+  const [paymentMode, setPaymentMode] = useState('Cash'); // 'Cash' or 'UPI'
+  const [upiTransactionRef, setUpiTransactionRef] = useState('');
   const [itemRows, setItemRows] = useState([{ itemId: '', quantity: 1 }]);
   const [availability, setAvailability] = useState(null);
   const [checkLoading, setCheckLoading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  const [errors, setErrors] = useState({});
+  const [rowErrors, setRowErrors] = useState([]);
+  const [touched, setTouched] = useState({});
+  const fieldRefs = useRef({});
+
+  const registerRef = (key) => (el) => {
+    fieldRefs.current[key] = el;
+  };
 
   useEffect(() => {
     getInventory()
@@ -54,9 +103,128 @@ export default function NewBooking() {
       .catch(() => toast.error('Failed to load inventory items'));
   }, []);
 
-  const setField = (e) => setForm({ ...form, [e.target.name]: e.target.value });
-  const addRow = () => setItemRows([...itemRows, { itemId: '', quantity: 1 }]);
-  const removeRow = (i) => setItemRows(itemRows.filter((_, idx) => idx !== i));
+  const getPrice = (id) => inventory.find((i) => i._id === id)?.pricePerUnit || 0;
+  const getRowTotal = (row) => (row.itemId ? getPrice(row.itemId) * Math.max(0, Number(row.quantity) || 0) : 0);
+  const dailyTotal = itemRows.reduce((sum, r) => sum + getRowTotal(r), 0);
+  const rentalDays = calculateRentalDays(form.eventDate, form.returnDate);
+  const grandTotal = dailyTotal * rentalDays;
+
+  const maxReturnDateStr = form.eventDate
+    ? addDaysToYmd(form.eventDate, MAX_RENTAL_DAYS)
+    : addDaysToYmd(todayStr, MAX_ADVANCE_BOOKING_DAYS + MAX_RENTAL_DAYS);
+
+  const advValidation = validateWholeRupeeAmount(form.advanceAmount, {
+    min: 0,
+    max: grandTotal,
+    required: false,
+    label: 'Advance amount',
+  });
+  const advance = advValidation.valid ? advValidation.value : 0;
+  const balance = Math.max(0, grandTotal - advance);
+
+  const computeFieldError = (
+    name,
+    nextForm = form,
+    nextMode = paymentMode,
+    nextUtr = upiTransactionRef,
+    nextGrandTotal = grandTotal
+  ) => {
+    switch (name) {
+      case 'customerName':
+        return validateCustomerName(nextForm.customerName).error;
+      case 'phone':
+        return normalizeIndianPhone(nextForm.phone).error;
+      case 'eventType':
+        return validateEventType(nextForm.eventType).error;
+      case 'address':
+        return validateAddress(nextForm.address).error;
+      case 'gmapsLink':
+        return validateGoogleMapsUrl(nextForm.gmapsLink).error;
+      case 'notes':
+        return validateNotes(nextForm.notes).error;
+      case 'eventDate':
+      case 'returnDate':
+        return validateEventDates(nextForm.eventDate, nextForm.returnDate, { minToday: true }).errors[name];
+      case 'advanceAmount':
+        return validateWholeRupeeAmount(nextForm.advanceAmount, {
+          min: 0,
+          max: nextGrandTotal,
+          required: false,
+          label: 'Advance amount',
+        }).error;
+      case 'upiTransactionRef': {
+        const advCheck = validateWholeRupeeAmount(nextForm.advanceAmount, {
+          min: 0,
+          max: nextGrandTotal,
+          required: false,
+          label: 'Advance amount',
+        });
+        if (nextMode !== 'UPI' || !advCheck.valid || advCheck.value <= 0) return '';
+        return validateUpiRef(nextUtr, { required: false }).error;
+      }
+      default:
+        return '';
+    }
+  };
+
+  const handleFieldBlur = (name) => {
+    setTouched((prev) => ({ ...prev, [name]: true }));
+    if (name === 'eventDate' || name === 'returnDate') {
+      const dateRes = validateEventDates(form.eventDate, form.returnDate, { minToday: true });
+      setErrors((prev) => ({
+        ...prev,
+        eventDate: touched.eventDate || name === 'eventDate' ? dateRes.errors.eventDate : prev.eventDate,
+        returnDate: touched.returnDate || name === 'returnDate' ? dateRes.errors.returnDate : prev.returnDate,
+      }));
+      return;
+    }
+    setErrors((prev) => ({ ...prev, [name]: computeFieldError(name) }));
+  };
+
+  const setField = (e) => {
+    const { name, value } = e.target;
+    const nextForm = { ...form, [name]: value };
+    setForm(nextForm);
+
+    if (name === 'eventDate' || name === 'returnDate') {
+      setAvailability(null);
+      if (touched.eventDate || touched.returnDate || errors.eventDate || errors.returnDate) {
+        const dateRes = validateEventDates(nextForm.eventDate, nextForm.returnDate, { minToday: true });
+        setErrors((prev) => ({
+          ...prev,
+          eventDate: touched.eventDate || name === 'eventDate' ? dateRes.errors.eventDate : prev.eventDate,
+          returnDate: touched.returnDate || name === 'returnDate' ? dateRes.errors.returnDate : prev.returnDate,
+        }));
+      }
+      return;
+    }
+
+    if (touched[name] || errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: computeFieldError(name, nextForm) }));
+    }
+  };
+
+  const syncItemValidation = (nextRows) => {
+    const check = validateBookingItems(nextRows, inventory);
+    setRowErrors(check.rowErrors);
+    setErrors((prev) => ({ ...prev, items: check.valid ? '' : check.message }));
+  };
+
+  const addRow = () => {
+    const nextRows = [...itemRows, { itemId: '', quantity: 1 }];
+    setItemRows(nextRows);
+    setRowErrors((prev) => [...prev, '']);
+  };
+
+  const removeRow = (i) => {
+    const nextRows = itemRows.filter((_, idx) => idx !== i);
+    setItemRows(nextRows);
+    setAvailability(null);
+    if (touched.items || rowErrors.some(Boolean)) {
+      syncItemValidation(nextRows);
+    }
+  };
+
   const updateRow = (i, field, val) => {
     const updated = [...itemRows];
     updated[i] = { ...updated[i], [field]: val };
@@ -69,61 +237,77 @@ export default function NewBooking() {
     }
     setItemRows(updated);
     setAvailability(null);
+    if (touched.items || rowErrors[i] || errors.items) {
+      syncItemValidation(updated);
+    }
   };
 
   const handleQtyInput = (i, rawValue) => {
-    if (rawValue === '') {
-      updateRow(i, 'quantity', '');
-      return;
-    }
-    const parsed = parseInt(String(rawValue).replace(/[^0-9]/g, ''), 10);
-    if (Number.isNaN(parsed)) return;
-    const maxForRow = getRemainingItemLimit(itemRows, i);
-    if (parsed > maxForRow) {
-      toast.warning(`Maximum ${MAX_ITEM_QUANTITY} units allowed per vessel item`, { toastId: 'admin-max-qty-warn' });
-      updateRow(i, 'quantity', maxForRow);
-      return;
-    }
-    updateRow(i, 'quantity', parsed);
+    const updated = [...itemRows];
+    updated[i] = { ...updated[i], quantity: rawValue };
+    setItemRows(updated);
+    setAvailability(null);
+    setTouched((prev) => ({ ...prev, items: true }));
+    syncItemValidation(updated);
   };
 
-  const handleQtyBlur = (i) => {
-    const num = Number(itemRows[i]?.quantity);
-    const maxForRow = getRemainingItemLimit(itemRows, i);
-    const normalized = !Number.isInteger(num) || num < 1 ? 1 : Math.min(maxForRow, num);
-    if (normalized !== itemRows[i]?.quantity) {
-      updateRow(i, 'quantity', normalized);
+  const handleQtyBlur = () => {
+    setTouched((prev) => ({ ...prev, items: true }));
+    syncItemValidation(itemRows);
+  };
+
+  const handleModeChange = (nextMode) => {
+    setPaymentMode(nextMode);
+    if (nextMode === 'Cash') {
+      setErrors((prev) => ({ ...prev, upiTransactionRef: '' }));
+    } else if (touched.upiTransactionRef || errors.upiTransactionRef) {
+      setErrors((prev) => ({
+        ...prev,
+        upiTransactionRef: computeFieldError('upiTransactionRef', form, nextMode, upiTransactionRef, grandTotal),
+      }));
     }
   };
 
-  const getPrice = (id) => inventory.find((i) => i._id === id)?.pricePerUnit || 0;
-  const getRowTotal = (row) => (row.itemId ? getPrice(row.itemId) * Number(row.quantity || 0) : 0);
-  const dailyTotal = itemRows.reduce((sum, r) => sum + getRowTotal(r), 0);
-  const rentalDays = calculateRentalDays(form.eventDate, form.returnDate);
-  const grandTotal = dailyTotal * rentalDays;
-  const advance = Number(form.advanceAmount || 0);
-  const balance = grandTotal - advance;
+  const handleUtrChange = (val) => {
+    setUpiTransactionRef(val);
+    if (touched.upiTransactionRef || errors.upiTransactionRef) {
+      setErrors((prev) => ({
+        ...prev,
+        upiTransactionRef: computeFieldError('upiTransactionRef', form, paymentMode, val, grandTotal),
+      }));
+    }
+  };
 
   const handleCheckStock = async () => {
-    if (!form.eventDate) {
-      toast.warning('Please select an event date first');
+    const dateRes = validateEventDates(form.eventDate, form.returnDate || form.eventDate, { minToday: true });
+    const itemCheck = validateBookingItems(itemRows, inventory);
+
+    if (!dateRes.valid || !itemCheck.valid) {
+      setTouched((prev) => ({
+        ...prev,
+        eventDate: true,
+        returnDate: Boolean(form.returnDate) || prev.returnDate,
+        items: true,
+      }));
+      setErrors((prev) => ({
+        ...prev,
+        eventDate: dateRes.errors.eventDate,
+        returnDate: form.returnDate ? dateRes.errors.returnDate : prev.returnDate,
+        items: itemCheck.valid ? '' : itemCheck.message,
+      }));
+      setRowErrors(itemCheck.rowErrors);
+
+      const firstErr = dateRes.errors.eventDate || (form.returnDate ? dateRes.errors.returnDate : '') || itemCheck.message;
+      toast.warning(firstErr || 'Please check event dates and selected vessels');
       return;
     }
-    if (form.returnDate && form.returnDate < form.eventDate) {
-      toast.warning('Return date cannot be earlier than event date');
-      return;
-    }
-    const valid = itemRows.filter((r) => r.itemId && Number(r.quantity) > 0);
-    if (!valid.length) {
-      toast.warning('Select at least one vessel item to check availability');
-      return;
-    }
+
     setCheckLoading(true);
     try {
       const res = await checkAvailability({
         eventDate: form.eventDate,
         returnDate: form.returnDate || null,
-        items: valid,
+        items: itemCheck.validItems,
       });
       setAvailability(res.data);
       if (res.data?.available) {
@@ -131,51 +315,97 @@ export default function NewBooking() {
       } else {
         toast.warning('Some vessels have stock shortages for this date');
       }
-    } catch {
-      toast.error(t('error_occurred'));
+    } catch (err) {
+      toast.error(err.response?.data?.message || t('error_occurred'));
     } finally {
       setCheckLoading(false);
     }
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!form.customerName.trim() || !form.phone.trim() || !form.address.trim() || !form.eventDate || !form.returnDate) {
-      toast.warning('Please complete all required customer fields including address and return date');
-      return;
-    }
-    if (form.address.trim().length > 300) {
-      toast.warning('Address must be 300 characters or fewer');
-      return;
-    }
-    const cleanGmaps = form.gmapsLink.trim();
-    if (cleanGmaps && !/^https?:\/\/.{4,}/i.test(cleanGmaps)) {
-      toast.warning('Google Maps link must start with http:// or https://');
-      return;
-    }
-    if (form.returnDate && form.returnDate < form.eventDate) {
-      toast.warning('Return date cannot be earlier than event date');
-      return;
-    }
-    if (advance > grandTotal && grandTotal > 0) {
-      toast.warning('Advance payment cannot exceed the total rental amount');
-      return;
-    }
+    e?.preventDefault();
+
+    const nameRes = validateCustomerName(form.customerName);
+    const phoneRes = normalizeIndianPhone(form.phone);
+    const eventTypeRes = validateEventType(form.eventType);
+    const addressRes = validateAddress(form.address);
+    const gmapsRes = validateGoogleMapsUrl(form.gmapsLink);
+    const notesRes = validateNotes(form.notes);
+    const datesRes = validateEventDates(form.eventDate, form.returnDate, { minToday: true });
     const itemCheck = validateBookingItems(itemRows, inventory);
-    if (!itemCheck.valid) {
-      toast.warning(itemCheck.message);
+    const advRes = validateWholeRupeeAmount(form.advanceAmount, {
+      min: 0,
+      max: grandTotal,
+      required: false,
+      label: 'Advance amount',
+    });
+
+    const utrRes =
+      paymentMode === 'UPI' && advRes.valid && advRes.value > 0
+        ? validateUpiRef(upiTransactionRef, { required: false })
+        : { valid: true, clean: '', error: '' };
+
+    const nextErrors = {
+      customerName: nameRes.error,
+      phone: phoneRes.error,
+      eventType: eventTypeRes.error,
+      address: addressRes.error,
+      gmapsLink: gmapsRes.error,
+      eventDate: datesRes.errors.eventDate,
+      returnDate: datesRes.errors.returnDate,
+      notes: notesRes.error,
+      items: itemCheck.valid ? '' : itemCheck.message,
+      advanceAmount: advRes.error,
+      upiTransactionRef: utrRes.error,
+    };
+
+    setErrors(nextErrors);
+    setRowErrors(itemCheck.rowErrors);
+    setTouched({
+      customerName: true,
+      phone: true,
+      eventType: true,
+      address: true,
+      gmapsLink: true,
+      eventDate: true,
+      returnDate: true,
+      notes: true,
+      items: true,
+      advanceAmount: true,
+      upiTransactionRef: true,
+    });
+
+    const firstKey = focusFirstInvalidField(fieldRefs, ORDERED_ERROR_KEYS, nextErrors);
+    if (firstKey) {
+      if (firstKey === 'items') {
+        const firstRowIdx = itemCheck.rowErrors.findIndex(Boolean);
+        const rowEl = fieldRefs.current?.[`item_${firstRowIdx}`];
+        if (rowEl) {
+          rowEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          rowEl.focus({ preventScroll: true });
+        }
+      }
+      toast.warning(nextErrors[firstKey]);
       return;
     }
-    const valid = itemCheck.validItems;
 
     setSubmitting(true);
     try {
+      const effectiveMode = advRes.value > 0 ? paymentMode : 'None';
       const res = await createBooking({
-        ...form,
-        address: form.address.trim(),
-        gmapsLink: cleanGmaps,
+        customerName: nameRes.clean,
+        phone: phoneRes.clean,
+        eventType: eventTypeRes.clean,
+        address: addressRes.clean,
+        gmapsLink: gmapsRes.clean,
+        eventDate: form.eventDate,
+        returnDate: form.returnDate,
+        notes: notesRes.clean,
+        advanceAmount: advRes.value,
+        paymentMode: effectiveMode,
+        upiTransactionRef: effectiveMode === 'UPI' ? utrRes.clean : '',
         totalAmount: grandTotal,
-        items: valid,
+        items: itemCheck.validItems,
       });
       toast.success(t('booking_created'));
       navigate(`/bookings/${res.data.data._id}`);
@@ -230,7 +460,7 @@ export default function NewBooking() {
         </div>
       </div>
 
-      <form onSubmit={handleSubmit} className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <form onSubmit={handleSubmit} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* ── LEFT COLUMN: CUSTOMER & SCHEDULE (5 COLS) ── */}
         <div className="lg:col-span-5 space-y-4 sm:space-y-6">
           {/* Customer Details Card */}
@@ -240,7 +470,7 @@ export default function NewBooking() {
                 <User className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Customer & Contact</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Customer &amp; Contact</h3>
                 <p className="text-[11px] text-slate-400">Primary client contact information</p>
               </div>
             </div>
@@ -253,15 +483,22 @@ export default function NewBooking() {
                 <div className="relative">
                   <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
+                    ref={registerRef('customerName')}
                     name="customerName"
                     type="text"
-                    required
+                    maxLength={MAX_NAME_LENGTH}
                     value={form.customerName}
                     onChange={setField}
+                    onBlur={() => handleFieldBlur('customerName')}
+                    aria-invalid={Boolean(errors.customerName)}
                     placeholder="e.g. Meenakshi Sundaram"
-                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                    className={`w-full border rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium ${fieldInputBorder(
+                      errors.customerName,
+                      'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                    )}`}
                   />
                 </div>
+                <FieldError message={errors.customerName} />
               </div>
 
               <div>
@@ -271,15 +508,23 @@ export default function NewBooking() {
                 <div className="relative">
                   <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
+                    ref={registerRef('phone')}
                     name="phone"
                     type="tel"
-                    required
+                    inputMode="tel"
+                    maxLength={15}
                     value={form.phone}
                     onChange={setField}
+                    onBlur={() => handleFieldBlur('phone')}
+                    aria-invalid={Boolean(errors.phone)}
                     placeholder="e.g. 9876543210"
-                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                    className={`w-full border rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium ${fieldInputBorder(
+                      errors.phone,
+                      'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                    )}`}
                   />
                 </div>
+                <FieldError message={errors.phone} />
               </div>
 
               <div>
@@ -289,37 +534,55 @@ export default function NewBooking() {
                 <div className="relative">
                   <Tag className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <select
+                    ref={registerRef('eventType')}
                     name="eventType"
                     value={form.eventType}
                     onChange={setField}
-                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium bg-white cursor-pointer"
+                    onBlur={() => handleFieldBlur('eventType')}
+                    aria-invalid={Boolean(errors.eventType)}
+                    className={`w-full border rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium bg-white cursor-pointer ${fieldInputBorder(
+                      errors.eventType,
+                      'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                    )}`}
                   >
-                    {EVENT_TYPES.map((e) => (
-                      <option key={e} value={e}>
-                        {e}
+                    {EVENT_TYPES.map((ev) => (
+                      <option key={ev} value={ev}>
+                        {ev}
                       </option>
                     ))}
                   </select>
                 </div>
+                <FieldError message={errors.eventType} />
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  Address <span className="text-rose-500">*</span>
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    Address <span className="text-rose-500">*</span>
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {form.address.length}/{MAX_ADDRESS_LENGTH}
+                  </span>
+                </div>
                 <div className="relative">
                   <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <textarea
+                    ref={registerRef('address')}
                     name="address"
                     rows={2}
-                    required
-                    maxLength={300}
+                    maxLength={MAX_ADDRESS_LENGTH}
                     value={form.address}
                     onChange={setField}
+                    onBlur={() => handleFieldBlur('address')}
+                    aria-invalid={Boolean(errors.address)}
                     placeholder="Street, town / village & landmark"
-                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                    className={`w-full border rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium ${fieldInputBorder(
+                      errors.address,
+                      'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                    )}`}
                   />
                 </div>
+                <FieldError message={errors.address} />
               </div>
 
               <div>
@@ -329,15 +592,22 @@ export default function NewBooking() {
                 <div className="relative">
                   <ExternalLink className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
                   <input
+                    ref={registerRef('gmapsLink')}
                     name="gmapsLink"
                     type="url"
-                    maxLength={500}
+                    maxLength={MAX_GMAPS_LENGTH}
                     value={form.gmapsLink}
                     onChange={setField}
+                    onBlur={() => handleFieldBlur('gmapsLink')}
+                    aria-invalid={Boolean(errors.gmapsLink)}
                     placeholder="https://maps.google.com/... or maps.app.goo.gl/..."
-                    className="w-full border border-slate-200 rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                    className={`w-full border rounded-xl pl-10 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium ${fieldInputBorder(
+                      errors.gmapsLink,
+                      'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                    )}`}
                   />
                 </div>
+                <FieldError message={errors.gmapsLink} />
               </div>
             </div>
           </div>
@@ -360,13 +630,21 @@ export default function NewBooking() {
                   {t('event_date')} <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  ref={registerRef('eventDate')}
                   type="date"
                   name="eventDate"
-                  required
+                  min={todayStr}
+                  max={maxEventDateStr}
                   value={form.eventDate}
                   onChange={setField}
-                  className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                  onBlur={() => handleFieldBlur('eventDate')}
+                  aria-invalid={Boolean(errors.eventDate)}
+                  className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium ${fieldInputBorder(
+                    errors.eventDate,
+                    'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                  )}`}
                 />
+                <FieldError message={errors.eventDate} />
               </div>
 
               <div>
@@ -374,34 +652,58 @@ export default function NewBooking() {
                   {t('return_date')} <span className="text-rose-500">*</span>
                 </label>
                 <input
+                  ref={registerRef('returnDate')}
                   type="date"
                   name="returnDate"
-                  required
+                  min={form.eventDate || todayStr}
+                  max={maxReturnDateStr}
                   value={form.returnDate}
                   onChange={setField}
-                  min={form.eventDate}
-                  className="w-full border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-medium"
+                  onBlur={() => handleFieldBlur('returnDate')}
+                  aria-invalid={Boolean(errors.returnDate)}
+                  className={`w-full border rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-medium ${fieldInputBorder(
+                    errors.returnDate,
+                    'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                  )}`}
                 />
-                {form.eventDate && form.returnDate && form.returnDate >= form.eventDate && (
-                  <p className="text-[11px] text-amber-700 font-semibold mt-1">
-                    Duration: {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
-                    {rentalDays > 1 ? ` (${rentalDays}× daily rate)` : ''}
-                  </p>
-                )}
+                <FieldError message={errors.returnDate} />
+                {!errors.returnDate &&
+                  !errors.eventDate &&
+                  form.eventDate &&
+                  form.returnDate &&
+                  form.returnDate >= form.eventDate && (
+                    <p className="text-[11px] text-amber-700 font-semibold mt-1">
+                      Duration: {rentalDays} {rentalDays === 1 ? 'Day' : 'Days'}
+                      {rentalDays > 1 ? ` (${rentalDays}× daily rate)` : ''}
+                    </p>
+                  )}
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
-                  {t('notes')} / Instructions
-                </label>
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider">
+                    {t('notes')} / Instructions
+                  </label>
+                  <span className="text-[10px] font-semibold text-slate-400">
+                    {form.notes.length}/{MAX_NOTES_LENGTH}
+                  </span>
+                </div>
                 <textarea
+                  ref={registerRef('notes')}
                   name="notes"
                   rows={2}
+                  maxLength={MAX_NOTES_LENGTH}
                   value={form.notes}
                   onChange={setField}
+                  onBlur={() => handleFieldBlur('notes')}
+                  aria-invalid={Boolean(errors.notes)}
                   placeholder="Special delivery notes, location hints..."
-                  className="w-full border border-slate-200 rounded-xl p-3 text-xs focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800"
+                  className={`w-full border rounded-xl p-3 text-xs focus:outline-none focus:ring-2 text-slate-800 ${fieldInputBorder(
+                    errors.notes,
+                    'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                  )}`}
                 />
+                <FieldError message={errors.notes} />
               </div>
             </div>
           </div>
@@ -417,7 +719,7 @@ export default function NewBooking() {
                   <Layers className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="font-bold text-slate-900 text-sm">Vessels & Items Required</h3>
+                  <h3 className="font-bold text-slate-900 text-sm">Vessels &amp; Items Required</h3>
                   <p className="text-[11px] text-slate-400">Select utensils and specify required quantities</p>
                 </div>
               </div>
@@ -427,16 +729,21 @@ export default function NewBooking() {
               </span>
             </div>
 
-            {/* Items list */}
-            <div className="space-y-3">
+            <div className="space-y-3" ref={registerRef('items')}>
               {itemRows.map((row, i) => {
                 const price = getPrice(row.itemId);
                 const sub = getRowTotal(row);
+                const rowErr = rowErrors[i];
+                const selectedElsewhere = new Set(
+                  itemRows.filter((_, idx) => idx !== i && Boolean(_.itemId)).map((r) => r.itemId)
+                );
 
                 return (
                   <div
                     key={i}
-                    className="p-3 sm:p-3.5 bg-slate-50/80 hover:bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2.5 transition-colors"
+                    className={`p-3 sm:p-3.5 rounded-2xl border space-y-2.5 transition-colors ${
+                      rowErr ? 'bg-rose-50/40 border-rose-300' : 'bg-slate-50/80 hover:bg-slate-50 border-slate-200/80'
+                    }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
@@ -454,53 +761,63 @@ export default function NewBooking() {
                       )}
                     </div>
 
-                    {/* Item Dropdown */}
                     <select
+                      ref={registerRef(`item_${i}`)}
                       value={row.itemId}
                       onChange={(e) => updateRow(i, 'itemId', e.target.value)}
-                      className="w-full border border-slate-200 rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 bg-white font-medium text-slate-800 cursor-pointer"
+                      aria-invalid={Boolean(rowErr)}
+                      className={`w-full border rounded-xl px-3 py-2 text-xs sm:text-sm focus:outline-none focus:ring-2 bg-white font-medium text-slate-800 cursor-pointer ${fieldInputBorder(
+                        rowErr,
+                        'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                      )}`}
                     >
                       <option value="">-- Choose Vessel / Appliance --</option>
-                      {inventory.map((item) => (
-                        <option key={item._id} value={item._id}>
-                          {item.name} {item.pricePerUnit > 0 ? `(₹${item.pricePerUnit}/unit)` : ''}
-                        </option>
-                      ))}
+                      {inventory.map((item) => {
+                        const disabled = selectedElsewhere.has(item._id);
+                        return (
+                          <option key={item._id} value={item._id} disabled={disabled}>
+                            {item.name} {item.pricePerUnit > 0 ? `(₹${item.pricePerUnit}/unit)` : ''}
+                            {disabled ? ' (Already selected)' : ''}
+                          </option>
+                        );
+                      })}
                     </select>
 
-                    {/* Quantity & Pricing Row */}
                     <div className="grid grid-cols-3 gap-2 text-xs pt-1 items-end">
                       <div>
-                        <span className="block text-slate-400 font-semibold mb-1 text-[11px]">
-                          Qty
-                        </span>
+                        <span className="block text-slate-400 font-semibold mb-1 text-[11px]">Qty</span>
                         {(() => {
                           const rowMax = getRemainingItemLimit(itemRows, i);
-                          const qtyVal = Number(row.quantity) || 1;
+                          const qtyVal = Number(row.quantity) || 0;
+                          const intQty = Math.floor(qtyVal);
                           return (
-                            <div className="h-8 flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden shadow-sm">
+                            <div
+                              className={`h-8 flex items-center border rounded-lg bg-white overflow-hidden shadow-sm ${
+                                rowErr ? 'border-rose-400' : 'border-slate-200'
+                              }`}
+                            >
                               <button
                                 type="button"
-                                disabled={qtyVal <= 1}
-                                onClick={() => updateRow(i, 'quantity', Math.max(1, qtyVal - 1))}
+                                disabled={intQty <= 1}
+                                onClick={() => updateRow(i, 'quantity', Math.max(1, intQty - 1))}
                                 className="h-full px-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95 flex items-center justify-center"
                               >
                                 -
                               </button>
                               <input
-                                type="number"
-                                min="1"
-                                max={rowMax}
-                                step="1"
+                                type="text"
+                                inputMode="numeric"
+                                maxLength={4}
                                 value={row.quantity}
                                 onChange={(e) => handleQtyInput(i, e.target.value)}
-                                onBlur={() => handleQtyBlur(i)}
-                                className="w-full h-full text-xs text-center font-bold text-slate-800 bg-transparent focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none"
+                                onBlur={handleQtyBlur}
+                                aria-label={`Quantity for vessel ${i + 1}`}
+                                className="w-full h-full text-xs text-center font-bold text-slate-800 bg-transparent focus:outline-none"
                               />
                               <button
                                 type="button"
-                                disabled={qtyVal >= rowMax}
-                                onClick={() => updateRow(i, 'quantity', Math.min(rowMax, qtyVal + 1))}
+                                disabled={intQty >= rowMax}
+                                onClick={() => updateRow(i, 'quantity', Math.min(rowMax, intQty + 1))}
                                 className="h-full px-2 text-slate-500 hover:bg-slate-100 disabled:opacity-40 font-black text-xs active:scale-95 flex items-center justify-center"
                               >
                                 +
@@ -524,12 +841,13 @@ export default function NewBooking() {
                         </div>
                       </div>
                     </div>
+                    <FieldError message={rowErr} />
                   </div>
                 );
               })}
             </div>
+            {errors.items && !rowErrors.some(Boolean) && <FieldError message={errors.items} />}
 
-            {/* Action Bar for items */}
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 pt-2">
               <button
                 type="button"
@@ -555,7 +873,6 @@ export default function NewBooking() {
               </button>
             </div>
 
-            {/* Stock Availability Feedback Card */}
             {availability && (
               <div
                 className={`rounded-2xl p-4 border text-xs space-y-2 animate-fadeIn ${
@@ -601,12 +918,11 @@ export default function NewBooking() {
                 <IndianRupee className="w-4 h-4" />
               </div>
               <div>
-                <h3 className="font-bold text-slate-900 text-sm">Payment & Settlement</h3>
+                <h3 className="font-bold text-slate-900 text-sm">Payment &amp; Settlement</h3>
                 <p className="text-[11px] text-slate-400">Total tariff calculation and advance deposit</p>
               </div>
             </div>
 
-            {/* Grand Total Bar */}
             <div className="p-4 rounded-2xl bg-gradient-to-r from-slate-900 to-slate-800 text-white flex flex-col sm:flex-row sm:items-center justify-between gap-2 shadow-md">
               <div>
                 <p className="text-xs font-bold text-slate-400 uppercase tracking-wider">Estimated Total</p>
@@ -629,6 +945,46 @@ export default function NewBooking() {
               </div>
             </div>
 
+            {/* Payment Mode Selector */}
+            <div>
+              <span className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                Advance Payment Mode
+              </span>
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => handleModeChange('Cash')}
+                  className={`p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 ${
+                    paymentMode === 'Cash'
+                      ? 'border-amber-500 bg-amber-50/50 text-slate-900'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  <Store className={`w-4 h-4 shrink-0 ${paymentMode === 'Cash' ? 'text-amber-600' : 'text-slate-400'}`} />
+                  <div>
+                    <p className="text-xs font-bold">Cash at Store</p>
+                    <p className="text-[10px] text-slate-500">In-person cash deposit</p>
+                  </div>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleModeChange('UPI')}
+                  className={`p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 ${
+                    paymentMode === 'UPI'
+                      ? 'border-amber-500 bg-amber-50/50 text-slate-900'
+                      : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300'
+                  }`}
+                >
+                  <QrCode className={`w-4 h-4 shrink-0 ${paymentMode === 'UPI' ? 'text-amber-600' : 'text-slate-400'}`} />
+                  <div>
+                    <p className="text-xs font-bold">UPI Transfer</p>
+                    <p className="text-[10px] text-slate-500">GPay / PhonePe / Paytm</p>
+                  </div>
+                </button>
+              </div>
+            </div>
+
             {/* Advance Input */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
               <div>
@@ -638,15 +994,23 @@ export default function NewBooking() {
                 <div className="relative">
                   <span className="absolute left-3.5 top-2.5 text-slate-400 font-bold text-sm">₹</span>
                   <input
-                    type="number"
-                    min="0"
+                    ref={registerRef('advanceAmount')}
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={8}
                     name="advanceAmount"
                     value={form.advanceAmount}
                     onChange={setField}
+                    onBlur={() => handleFieldBlur('advanceAmount')}
+                    aria-invalid={Boolean(errors.advanceAmount)}
                     placeholder="0"
-                    className="w-full border border-slate-200 rounded-xl pl-8 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500 text-slate-800 font-bold"
+                    className={`w-full border rounded-xl pl-8 pr-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 text-slate-800 font-bold ${fieldInputBorder(
+                      errors.advanceAmount,
+                      'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                    )}`}
                   />
                 </div>
+                <FieldError message={errors.advanceAmount} />
               </div>
 
               <div>
@@ -660,7 +1024,7 @@ export default function NewBooking() {
                       : 'bg-emerald-50 border-emerald-200 text-emerald-800'
                   }`}
                 >
-                  <span>₹{Math.max(0, balance).toLocaleString('en-IN')}</span>
+                  <span>₹{balance.toLocaleString('en-IN')}</span>
                   <span className="text-[10px] uppercase font-bold">
                     {balance > 0 ? 'Pending' : 'Settled'}
                   </span>
@@ -668,7 +1032,29 @@ export default function NewBooking() {
               </div>
             </div>
 
-            {/* Final Form Actions */}
+            {paymentMode === 'UPI' && advance > 0 && (
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">
+                  UPI Reference / UTR Number (Optional)
+                </label>
+                <input
+                  ref={registerRef('upiTransactionRef')}
+                  type="text"
+                  maxLength={40}
+                  value={upiTransactionRef}
+                  onChange={(e) => handleUtrChange(e.target.value)}
+                  onBlur={() => handleFieldBlur('upiTransactionRef')}
+                  aria-invalid={Boolean(errors.upiTransactionRef)}
+                  placeholder="6-40 alphanumeric chars (e.g. 412389123456)"
+                  className={`w-full border rounded-xl px-3.5 py-2.5 text-sm font-mono font-bold text-slate-800 focus:outline-none focus:ring-2 ${fieldInputBorder(
+                    errors.upiTransactionRef,
+                    'border-slate-200 focus:ring-amber-500/30 focus:border-amber-500'
+                  )}`}
+                />
+                <FieldError message={errors.upiTransactionRef} />
+              </div>
+            )}
+
             <div className="pt-2">
               <button
                 type="submit"
@@ -683,7 +1069,7 @@ export default function NewBooking() {
                 ) : (
                   <>
                     <CheckCircle2 className="w-4 h-4" />
-                    <span>Confirm & Generate Booking</span>
+                    <span>Confirm &amp; Generate Booking</span>
                   </>
                 )}
               </button>

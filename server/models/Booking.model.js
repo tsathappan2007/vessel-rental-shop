@@ -1,5 +1,6 @@
 const mongoose = require('mongoose');
 const Counter = require('./Counter.model');
+const { validateGoogleMapsUrl } = require('../utils/bookingValidation');
 
 const bookingItemSchema = new mongoose.Schema({
   itemId: {
@@ -42,6 +43,7 @@ const bookingSchema = new mongoose.Schema(
       type: String,
       required: [true, 'Customer name is required'],
       trim: true,
+      minlength: [2, 'Customer name must be at least 2 characters'],
       maxlength: [100, 'Customer name cannot exceed 100 characters'],
     },
     phone: {
@@ -62,8 +64,8 @@ const bookingSchema = new mongoose.Schema(
       default: '',
       maxlength: [500, 'Google Maps link cannot exceed 500 characters'],
       validate: {
-        validator: (v) => !v || /^https?:\/\/.{4,}/i.test(v),
-        message: 'Google Maps link must start with http:// or https://',
+        validator: (v) => !v || validateGoogleMapsUrl(v).valid,
+        message: 'Google Maps link must be a valid Google Maps URL',
       },
     },
     eventDate: {
@@ -107,6 +109,7 @@ const bookingSchema = new mongoose.Schema(
     },
     notes: {
       type: String,
+      trim: true,
       default: '',
       maxlength: [500, 'Notes cannot exceed 500 characters'],
     },
