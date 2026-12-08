@@ -22,9 +22,11 @@ import {
   Coffee,
   Check,
   ChefHat,
-  IndianRupee
+  IndianRupee,
+  ExternalLink
 } from 'lucide-react';
 import { getInventory, getShopInfo, getPublicEventSets } from '../services/api';
+import { SHOP_GMAPS_EMBED_URL, SHOP_GMAPS_LINK } from '../utils/shopLocation';
 
 // Local high-res imagery for the sliding hero carousel & celebrations
 const HERO_SLIDES = [
@@ -116,6 +118,8 @@ export default function Home() {
     name: 'Amman Vessels Rental Shop',
     phone: '+91 9443401815',
     address: '110 N-1, Manthoppu Street, Devakottai - 630302',
+    gmapsLink: SHOP_GMAPS_LINK,
+    gmapsEmbedUrl: SHOP_GMAPS_EMBED_URL,
   });
   const [search, setSearch] = useState('');
   const [activeCategory, setActiveCategory] = useState('All');
@@ -814,7 +818,7 @@ export default function Home() {
       </section>
 
       {/* ── LOCATION & DIRECT CALL HERO BANNER ── */}
-      <section className="max-w-5xl mx-auto px-4 sm:px-6">
+      <section id="location" className="max-w-5xl mx-auto px-4 sm:px-6 space-y-6">
         <div className="relative overflow-hidden rounded-3xl bg-gradient-to-r from-amber-500 via-amber-600 to-yellow-600 p-8 sm:p-12 text-slate-950 shadow-2xl flex flex-col md:flex-row items-center justify-between gap-8">
           <div className="space-y-3 text-center md:text-left z-10">
             <span className="px-3 py-1 rounded-full bg-slate-950/10 text-slate-950 text-xs font-black uppercase tracking-wider">
@@ -822,18 +826,24 @@ export default function Home() {
             </span>
             <h2 className="text-2xl sm:text-4xl font-black tracking-tight">{shop.name}</h2>
             <div className="text-xs sm:text-sm font-semibold space-y-1 text-slate-900/90">
-              <p className="flex items-center gap-2 justify-center md:justify-start">
-                <MapPin className="w-4 h-4" />
+              <a
+                href={shop.gmapsLink || SHOP_GMAPS_LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 justify-center md:justify-start hover:underline"
+              >
+                <MapPin className="w-4 h-4 shrink-0" />
                 <span>{shop.address}</span>
-              </p>
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              </a>
               <p className="flex items-center gap-2 justify-center md:justify-start">
-                <Clock className="w-4 h-4" />
+                <Clock className="w-4 h-4 shrink-0" />
                 <span>Open 7 Days a Week: 7:00 AM - 9:30 PM</span>
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row gap-3 w-full md:w-auto z-10">
+          <div className="flex flex-col sm:flex-row flex-wrap gap-3 w-full md:w-auto z-10">
             <a
               href={`tel:${shop.phone.replace(/[^0-9+]/g, '')}`}
               className="px-6 py-4 rounded-2xl bg-slate-950 hover:bg-slate-900 text-amber-300 font-bold text-sm shadow-xl active:scale-95 transition-all text-center flex items-center justify-center gap-2"
@@ -842,12 +852,59 @@ export default function Home() {
               <span>Call Helpline</span>
             </a>
 
+            <a
+              href={shop.gmapsLink || SHOP_GMAPS_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-6 py-4 rounded-2xl bg-slate-900/90 hover:bg-slate-950 text-white font-bold text-sm shadow-xl active:scale-95 transition-all text-center flex items-center justify-center gap-2"
+            >
+              <MapPin className="w-4 h-4 text-amber-400" />
+              <span>Directions</span>
+              <ExternalLink className="w-3.5 h-3.5 opacity-80" />
+            </a>
+
             <Link
               to="/book"
               className="px-6 py-4 rounded-2xl bg-white hover:bg-slate-50 text-slate-950 font-black text-sm shadow-xl active:scale-95 transition-all text-center flex items-center justify-center gap-2"
             >
               <span>Book Online ➔</span>
             </Link>
+          </div>
+        </div>
+
+        {/* Inline Interactive Google Maps Location Card */}
+        <div className="bg-white rounded-3xl border border-slate-200/90 shadow-lg overflow-hidden">
+          <div className="px-5 py-4 bg-slate-50/80 border-b border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                <MapPin className="w-4 h-4" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="text-sm font-black text-slate-900 truncate">
+                  Visit Our Store / கடை இருப்பிடம்
+                </h3>
+                <p className="text-xs text-slate-500 truncate">{shop.address}</p>
+              </div>
+            </div>
+            <a
+              href={shop.gmapsLink || SHOP_GMAPS_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 text-xs font-bold transition-colors self-start sm:self-auto shrink-0"
+            >
+              <span>Open in Google Maps</span>
+              <ExternalLink className="w-3.5 h-3.5" />
+            </a>
+          </div>
+          <div className="w-full h-72 sm:h-96 bg-slate-100">
+            <iframe
+              title={`${shop.name} Google Maps Location`}
+              src={shop.gmapsEmbedUrl || SHOP_GMAPS_EMBED_URL}
+              className="w-full h-full border-0"
+              loading="lazy"
+              allowFullScreen
+              referrerPolicy="no-referrer-when-downgrade"
+            />
           </div>
         </div>
       </section>
@@ -914,6 +971,16 @@ export default function Home() {
               <p className="text-xs text-slate-600 leading-relaxed">{shop.address}</p>
               <p className="text-xs text-slate-800 font-semibold">Phone: {shop.phone}</p>
               <p className="text-[11px] text-slate-500">Hours: Mon-Sun: 7:00 AM - 9:30 PM</p>
+              <a
+                href={shop.gmapsLink || SHOP_GMAPS_LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-700 hover:text-amber-900 transition-colors"
+              >
+                <MapPin className="w-3.5 h-3.5" />
+                <span>View on Google Maps</span>
+                <ExternalLink className="w-3 h-3" />
+              </a>
             </div>
           </div>
 

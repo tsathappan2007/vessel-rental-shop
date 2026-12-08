@@ -45,6 +45,7 @@ import {
   validateUpiRef,
   validateWholeRupeeAmount,
 } from '../utils/bookingValidation';
+import { SHOP_GMAPS_LINK } from '../utils/shopLocation';
 
 const ORDERED_ERROR_KEYS = [
   'customerName',
@@ -987,6 +988,27 @@ export default function CustomerBooking() {
             </label>
           </div>
           <FieldError message={errors.paymentMode} />
+
+          {paymentMode === 'Cash' && (
+            <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div className="flex items-start gap-2">
+                <MapPin className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  <strong>Store Pickup &amp; Cash Counter:</strong>{' '}
+                  {shop.address || '110 N-1, Manthoppu Street, Devakottai - 630302'}
+                </span>
+              </div>
+              <a
+                href={shop.gmapsLink || SHOP_GMAPS_LINK}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-amber-700 hover:text-amber-900 font-bold hover:underline shrink-0"
+              >
+                <span>Open in Google Maps</span>
+                <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          )}
 
           {/* UPI Payment Drawer */}
           {paymentMode === 'UPI' && (

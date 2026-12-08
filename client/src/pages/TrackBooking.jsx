@@ -31,6 +31,7 @@ import {
   validateUpiRef,
   validateWholeRupeeAmount,
 } from '../utils/bookingValidation';
+import { SHOP_GMAPS_LINK } from '../utils/shopLocation';
 
 const STATUS_CONFIG = {
   Booked: {
@@ -404,9 +405,21 @@ function BalanceSettlementCard({ booking, shop, searchPhone, onSuccess }) {
         </form>
       ) : (
         <div className="p-4 rounded-2xl bg-white border border-slate-200 space-y-3 text-xs">
-          <p className="text-slate-600 leading-relaxed">
-            Settle your remaining balance of <strong>₹{balance.toLocaleString('en-IN')}</strong> directly at our Devakottai store counter ({shop.address || 'Manthoppu Street, Devakottai'}).
-          </p>
+          <div className="space-y-1.5">
+            <p className="text-slate-600 leading-relaxed">
+              Settle your remaining balance of <strong>₹{balance.toLocaleString('en-IN')}</strong> directly at our Devakottai store counter ({shop.address || 'Manthoppu Street, Devakottai'}).
+            </p>
+            <a
+              href={shop.gmapsLink || SHOP_GMAPS_LINK}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-700 hover:text-amber-900 hover:underline"
+            >
+              <MapPin className="w-3.5 h-3.5" />
+              <span>View Store Location on Google Maps</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+          </div>
           <button
             type="button"
             disabled={submitting || booking.balancePaymentStatus === 'Pay in Store'}
